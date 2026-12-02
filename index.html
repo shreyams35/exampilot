@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -98,6 +99,7 @@
           <span id="page-title" class="text-sm font-semibold truncate">Dashboard</span>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <button id="account-pill-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-200 transition-colors"><i data-lucide="cloud" class="h-3.5 w-3.5 text-indigo-500"></i><span id="account-pill-label">Account &amp; Sync</span></button>
           <button id="sample-data-btn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors">
             <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Load Demo Subjects
           </button>
@@ -233,11 +235,134 @@
     };
     let activeCharts = [];
 
+    // =========================================================================
+    // 1B. OPTIONAL FREE CLOUD ACCOUNTS & MULTI-DEVICE SYNC (Supabase ₹0 Tier)
+    // =========================================================================
+    // Tip: Paste your free Supabase URL & Anon Key here before uploading to GitHub
+    // so every device (laptop + Android APK) connects automatically!
+    const DEFAULT_SUPABASE_URL = 'https://boytyacalgmidbspayfa.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_0lkHDHgYTYhFfvwoEffeiA_Edok8Ef7';
+    const CLOUD_CFG_KEY = 'exampilot_cloud_cfg_v1';
+
+    let cloudClient = null;
+    let cloudUser = null;
+    let cloudSyncStatus = 'Local Only';
+    let cloudSyncTimer = null;
+    let cloudAuthMode = 'signin';
+    let showCloudConfig = false;
+
+    function getCloudConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+        return {
+          url: (saved.url || DEFAULT_SUPABASE_URL || '').trim().replace(/\/$/, ''),
+          anonKey: (saved.anonKey || DEFAULT_SUPABASE_ANON_KEY || '').trim()
+        };
+      } catch {
+        return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY };
+      }
+    }
+
+    function saveCloudConfig(url, anonKey) {
+      try {
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url: url.trim(), anonKey: anonKey.trim() }));
+      } catch {}
+    }
+
+    function updateAccountPill() {
+      const lbl = document.getElementById('account-pill-label');
+      if (!lbl) return;
+      if (cloudUser && cloudUser.email) {
+        const shortEmail = cloudUser.email.length > 20 ? cloudUser.email.slice(0, 18) + '…' : cloudUser.email;
+        lbl.textContent = shortEmail;
+      } else {
+        lbl.textContent = 'Account & Sync';
+      }
+    }
+
+    async function initCloudSync() {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.anonKey || !window.supabase) {
+        cloudClient = null;
+        cloudUser = null;
+        cloudSyncStatus = 'Local Only';
+        updateAccountPill();
+        return;
+      }
+      try {
+        cloudClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        const { data } = await cloudClient.auth.getSession();
+        cloudUser = data?.session?.user || null;
+        updateAccountPill();
+        if (cloudUser) {
+          cloudSyncStatus = 'Connected';
+          await pullFromCloud(true);
+        }
+      } catch {
+        cloudSyncStatus = 'Connection Error';
+      }
+    }
+
+    async function pushToCloud(silent = false) {
+      if (!cloudClient || !cloudUser) return;
+      cloudSyncStatus = 'Syncing...';
+      try {
+        const payload = {
+          user_id: cloudUser.id,
+          vault_json: state,
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await cloudClient
+          .from('user_vaults')
+          .upsert(payload, { onConflict: 'user_id' });
+        if (error) throw error;
+        cloudSyncStatus = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (!silent) toast('Synced your study data to the cloud!', 'emerald');
+      } catch (err) {
+        cloudSyncStatus = 'Sync Failed';
+        if (!silent) toast('Cloud sync failed: ' + (err.message || 'Check Supabase setup'), 'rose');
+      }
+      if (currentView === 'settings') render();
+    }
+
+    async function pullFromCloud(silent = false) {
+      if (!cloudClient || !cloudUser) return;
+      try {
+        const { data, error } = await cloudClient
+          .from('user_vaults')
+          .select('vault_json, updated_at')
+          .eq('user_id', cloudUser.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (data && data.vault_json) {
+          state = {
+            ...defaultState(),
+            ...data.vault_json,
+            settings: { ...defaultState().settings, ...(data.vault_json.settings || {}) }
+          };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+          cloudSyncStatus = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          if (!silent) toast('Loaded latest study data from your cloud account!', 'emerald');
+          render();
+        } else {
+          // First login on a brand-new account: push current local vault up
+          await pushToCloud(true);
+        }
+      } catch (err) {
+        cloudSyncStatus = 'Pull Failed';
+        if (!silent) toast('Could not load cloud data: ' + (err.message || 'Check SQL table'), 'rose');
+      }
+    }
+
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
         toast('Could not persist to browser storage (quota or private mode). Use Settings → Export Backup.', 'amber');
+      }
+      if (cloudClient && cloudUser) {
+        if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(() => { pushToCloud(true); }, 1200);
       }
     }
 
@@ -1751,11 +1876,80 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
     }
 
     function renderSettings() {
+      const cfg = getCloudConfig();
+      const hasCfg = Boolean(cfg.url && cfg.anonKey);
+      const setupSql = `create table if not exists public.user_vaults (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  vault_json jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_vaults enable row level security;
+create policy "Users manage own vault" on public.user_vaults
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+
       return `
         <div class="space-y-6 max-w-3xl">
           <div>
-            <h1 class="text-xl font-bold tracking-tight">Settings & Local Data Backup</h1>
-            <p class="text-sm text-zinc-500">100% free and private. Everything stays inside your browser with instant JSON backup & restore across Windows and Android.</p>
+            <h1 class="text-xl font-bold tracking-tight">Accounts, Cloud Sync &amp; Backup</h1>
+            <p class="text-sm text-zinc-500">Sign in to sync ExamPilot automatically across your Windows laptop and Android phone at ₹0 cost.</p>
+          </div>
+
+          <!-- Free Cloud Account & Multi-Device Sync -->
+          <div class="card p-5 space-y-4 border-indigo-500/30">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="cloud" class="h-4 w-4 text-indigo-500"></i>
+                <h2 class="text-sm font-semibold">Cloud Account &amp; Multi-Device Sync (₹0)</h2>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${cloudUser ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${esc(cloudSyncStatus)}</span>
+            </div>
+
+            ${cloudUser ? `
+              <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Signed in &amp; Auto-Syncing</div>
+                  <div class="text-sm font-medium mt-0.5">${esc(cloudUser.email)}</div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="cloud-push-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">Sync Now</button>
+                  <button id="cloud-pull-btn" class="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-medium">Pull Latest</button>
+                  <button id="cloud-signout-btn" class="px-3 py-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 text-xs font-medium">Sign Out</button>
+                </div>
+              </div>
+            ` : hasCfg ? `
+              <div class="space-y-3">
+                <div class="flex gap-2">
+                  <button id="auth-tab-signin" class="px-3 py-1.5 rounded-lg text-xs font-medium ${cloudAuthMode === 'signin' ? 'bg-indigo-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'}">Sign In</button>
+                  <button id="auth-tab-signup" class="px-3 py-1.5 rounded-lg text-xs font-medium ${cloudAuthMode === 'signup' ? 'bg-indigo-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'}">Create Account</button>
+                </div>
+                <form id="cloud-auth-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input name="email" type="email" required placeholder="Email address" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                  <input name="password" type="password" required minlength="6" placeholder="Password (6+ chars)" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                  <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">${cloudAuthMode === 'signin' ? 'Sign In & Sync' : 'Create Free Account'}</button>
+                </form>
+              </div>
+            ` : `
+              <p class="text-xs text-zinc-500">Connect your own free <strong>Supabase</strong> project (₹0 forever, 500MB database, private Row-Level Security) to enable Email/Password login and automatic sync between your phone and laptop.</p>
+            `}
+
+            <div class="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+              <button id="toggle-cloud-cfg-btn" class="text-xs text-indigo-500 hover:underline font-medium">
+                ${showCloudConfig || !hasCfg ? 'Hide' : 'Configure'} Free Supabase Connection
+              </button>
+              ${showCloudConfig || !hasCfg ? `
+                <form id="cloud-cfg-form" class="mt-3 space-y-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><label class="text-[11px] text-zinc-500 block mb-1">Supabase Project URL</label><input name="url" value="${esc(cfg.url)}" placeholder="https://xxxx.supabase.co" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" /></div>
+                    <div><label class="text-[11px] text-zinc-500 block mb-1">Supabase Anon Public Key</label><input name="anonKey" value="${esc(cfg.anonKey)}" placeholder="eyJhbGciOi..." class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" /></div>
+                  </div>
+                  <div class="flex justify-between items-center flex-wrap gap-2">
+                    <span class="text-[11px] text-zinc-500">Run this SQL once in Supabase → SQL Editor:</span>
+                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">Save Cloud Connection</button>
+                  </div>
+                  <pre class="p-3 rounded-lg bg-zinc-950 text-zinc-200 text-[11px] overflow-x-auto select-all">${esc(setupSql)}</pre>
+                </form>
+              ` : ''}
+            </div>
           </div>
 
           <form id="settings-form" class="card p-5 space-y-4">
@@ -2318,6 +2512,85 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
       if (resetNo) resetNo.addEventListener('click', () => { ui.confirmReset = false; render(); });
       const resetYes = document.getElementById('confirm-reset-yes');
       if (resetYes) resetYes.addEventListener('click', () => { state = defaultState(); ui.confirmReset = false; saveState(); toast('All local data cleared.', 'amber'); render(); });
+
+      // Cloud Account & Sync handlers
+      const toggleCfg = document.getElementById('toggle-cloud-cfg-btn');
+      if (toggleCfg) toggleCfg.addEventListener('click', () => { showCloudConfig = !showCloudConfig; render(); });
+
+      const cloudCfgForm = document.getElementById('cloud-cfg-form');
+      if (cloudCfgForm) {
+        cloudCfgForm.addEventListener('submit', async e => {
+          e.preventDefault();
+          const fd = new FormData(cloudCfgForm);
+          const url = String(fd.get('url') || '').trim();
+          const key = String(fd.get('anonKey') || '').trim();
+          if (!url.startsWith('https://') || !key) {
+            toast('Enter a valid https:// Supabase URL and Anon Key.', 'amber');
+            return;
+          }
+          saveCloudConfig(url, key);
+          showCloudConfig = false;
+          await initCloudSync();
+          toast('Cloud connection saved! You can now sign up or sign in.', 'emerald');
+          render();
+        });
+      }
+
+      const tabIn = document.getElementById('auth-tab-signin');
+      const tabUp = document.getElementById('auth-tab-signup');
+      if (tabIn) tabIn.addEventListener('click', () => { cloudAuthMode = 'signin'; render(); });
+      if (tabUp) tabUp.addEventListener('click', () => { cloudAuthMode = 'signup'; render(); });
+
+      const authForm = document.getElementById('cloud-auth-form');
+      if (authForm) {
+        authForm.addEventListener('submit', async e => {
+          e.preventDefault();
+          if (!cloudClient) await initCloudSync();
+          if (!cloudClient) { toast('Connect Supabase first.', 'amber'); return; }
+          const fd = new FormData(authForm);
+          const email = String(fd.get('email') || '').trim();
+          const password = String(fd.get('password') || '');
+          try {
+            if (cloudAuthMode === 'signup') {
+              const { data, error } = await cloudClient.auth.signUp({ email, password });
+              if (error) throw error;
+              if (data.session) {
+                cloudUser = data.user;
+                updateAccountPill();
+                await pushToCloud(true);
+                toast('Account created & study data synced!', 'emerald');
+              } else {
+                toast('Account created! Check your email to confirm (or disable email confirm in Supabase Auth).', 'indigo');
+              }
+            } else {
+              const { data, error } = await cloudClient.auth.signInWithPassword({ email, password });
+              if (error) throw error;
+              cloudUser = data.user;
+              updateAccountPill();
+              await pullFromCloud(false);
+            }
+          } catch (err) {
+            toast('Auth error: ' + (err.message || 'Check email/password'), 'rose');
+          }
+          render();
+        });
+      }
+
+      const pushBtn = document.getElementById('cloud-push-btn');
+      if (pushBtn) pushBtn.addEventListener('click', () => pushToCloud(false));
+      const pullBtn = document.getElementById('cloud-pull-btn');
+      if (pullBtn) pullBtn.addEventListener('click', () => pullFromCloud(false));
+      const signoutBtn = document.getElementById('cloud-signout-btn');
+      if (signoutBtn) {
+        signoutBtn.addEventListener('click', async () => {
+          if (cloudClient) await cloudClient.auth.signOut().catch(() => {});
+          cloudUser = null;
+          cloudSyncStatus = 'Signed Out (Local)';
+          updateAccountPill();
+          toast('Signed out. Your local data remains saved on this device.', 'indigo');
+          render();
+        });
+      }
     }
 
     // =========================================================================
@@ -2410,8 +2683,12 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
       saveState(); render();
     });
     document.getElementById('sample-data-btn')?.addEventListener('click', loadSampleData);
+    document.getElementById('account-pill-btn')?.addEventListener('click', () => navigate('settings'));
 
-    window.addEventListener('DOMContentLoaded', render);
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+      initCloudSync();
+    });
   </script>
 
   <script>
