@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-palette="aurora">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ExamPilot — Personal AI Study Tutor</title>
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://js.puter.com/v2/"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root {
+      --ep-1: #6366f1;
+      --ep-2: #a855f7;
+      --ep-3: #ec4899;
+      --ep-4: #06b6d4;
+      --ep-bg-light: radial-gradient(ellipse 90% 60% at 0% 0%, rgba(129,140,248,0.28), transparent 55%),
+                     radial-gradient(ellipse 80% 55% at 100% 10%, rgba(236,72,153,0.22), transparent 55%),
+                     radial-gradient(ellipse 70% 55% at 50% 100%, rgba(6,182,212,0.20), transparent 60%),
+                     #f4f2ff;
+      --ep-bg-dark: radial-gradient(ellipse 90% 65% at 10% -10%, rgba(99,102,241,0.38), transparent 55%),
+                    radial-gradient(ellipse 80% 60% at 92% 8%, rgba(236,72,153,0.28), transparent 55%),
+                    radial-gradient(ellipse 75% 55% at 45% 105%, rgba(6,182,212,0.24), transparent 60%),
+                    #0b0e27;
+    }
+    html[data-palette="ocean"] {
+      --ep-1: #0ea5e9;
+      --ep-2: #14b8a6;
+      --ep-3: #6366f1;
+      --ep-4: #22d3ee;
+      --ep-bg-light: radial-gradient(ellipse 90% 60% at 0% 0%, rgba(56,189,248,0.30), transparent 55%),
+                     radial-gradient(ellipse 80% 55% at 100% 15%, rgba(45,212,191,0.26), transparent 55%),
+                     #ecfeff;
+      --ep-bg-dark: radial-gradient(ellipse 90% 65% at 10% -10%, rgba(14,165,233,0.38), transparent 55%),
+                    radial-gradient(ellipse 80% 60% at 90% 15%, rgba(20,184,166,0.30), transparent 55%),
+                    radial-gradient(ellipse 70% 55% at 50% 105%, rgba(99,102,241,0.24), transparent 60%),
+                    #061829;
+    }
+    html[data-palette="sunset"] {
+      --ep-1: #f43f5e;
+      --ep-2: #f97316;
+      --ep-3: #d946ef;
+      --ep-4: #fbbf24;
+      --ep-bg-light: radial-gradient(ellipse 90% 60% at 0% 0%, rgba(251,113,133,0.28), transparent 55%),
+                     radial-gradient(ellipse 80% 55% at 100% 10%, rgba(251,146,60,0.25), transparent 55%),
+                     #fff1f2;
+      --ep-bg-dark: radial-gradient(ellipse 90% 65% at 10% -10%, rgba(244,63,94,0.36), transparent 55%),
+                    radial-gradient(ellipse 80% 60% at 90% 12%, rgba(249,115,22,0.28), transparent 55%),
+                    radial-gradient(ellipse 70% 55% at 45% 105%, rgba(217,70,239,0.24), transparent 60%),
+                    #1c0d24;
+    }
+    html, body { max-width: 100vw; overflow-x: hidden; height: 100%; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--ep-bg-light) !important;
+      background-attachment: fixed !important;
+    }
+    .dark body {
+      background: var(--ep-bg-dark) !important;
+      background-attachment: fixed !important;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--ep-1), var(--ep-3)); border-radius: 999px; }
+
+    .glass-panel {
+      background: rgba(255,255,255,0.82);
+      border-color: rgba(165,180,252,0.42);
+      backdrop-filter: blur(16px);
+    }
+    .dark .glass-panel {
+      background: rgba(16, 21, 52, 0.80);
+      border-color: rgba(165,180,252,0.20);
+    }
+    .card {
+      border-radius: 1rem;
+      border: 1px solid rgba(165,180,252,0.42);
+      background: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(245,243,255,0.78));
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px -14px rgba(99,102,241,0.22);
+    }
+    .dark .card {
+      border-color: rgba(165,180,252,0.22);
+      background: linear-gradient(145deg, rgba(28,33,74,0.78), rgba(18,22,52,0.74));
+      box-shadow: 0 12px 32px -14px rgba(0,0,0,0.55);
+    }
+    .grad-btn {
+      background: linear-gradient(90deg, var(--ep-1), var(--ep-2), var(--ep-3));
+      color: #ffffff;
+      box-shadow: 0 6px 18px -6px rgba(139,92,246,0.65);
+    }
+    .grad-btn:hover { filter: brightness(1.08); }
+    .grad-pill-active {
+      background: linear-gradient(90deg, var(--ep-1), var(--ep-2));
+      color: #ffffff !important;
+      border-color: transparent !important;
+      box-shadow: 0 4px 14px -4px rgba(139,92,246,0.55);
+    }
+    .user-bubble {
+      background: linear-gradient(135deg, var(--ep-1), var(--ep-2), var(--ep-3));
+      color: #ffffff;
+      box-shadow: 0 8px 22px -8px rgba(139,92,246,0.55);
+    }
+    .ai-bubble {
+      background: rgba(255,255,255,0.90);
+      border: 1px solid rgba(165,180,252,0.45);
+      box-shadow: 0 6px 22px -10px rgba(99,102,241,0.18);
+    }
+    .dark .ai-bubble {
+      background: rgba(24, 30, 68, 0.86);
+      border-color: rgba(165,180,252,0.24);
+    }
+    .prose-chat h3 { font-size: 0.95rem; font-weight: 700; margin-top: 0.85rem; margin-bottom: 0.35rem; color: var(--ep-1); }
+    .dark .prose-chat h3 { color: #c4b5fd; }
+    .prose-chat p { margin-bottom: 0.55rem; line-height: 1.62; }
+    .prose-chat ul, .prose-chat ol { padding-left: 1.25rem; margin-bottom: 0.6rem; }
+    .prose-chat ul { list-style-type: disc; }
+    .prose-chat ol { list-style-type: decimal; }
+    .prose-chat li { margin-bottom: 0.3rem; line-height: 1.55; }
+    .prose-chat code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      padding: 0.12rem 0.35rem;
+      border-radius: 0.35rem;
+      background: rgba(99,102,241,0.14);
+    }
+    .prose-chat pre {
+      padding: 0.75rem;
+      border-radius: 0.7rem;
+      overflow-x: auto;
+      background: rgba(15,23,42,0.9);
+      color: #e2e8f0;
+      margin: 0.5rem 0;
+      font-size: 0.8rem;
+    }
+    button { transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes dotPulse { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); } 40% { opacity: 1; transform: scale(1.1); } }
+    .typing-dot { animation: dotPulse 1.2s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  </style>
+</head>
+<body class="text-zinc-900 dark:text-zinc-100 antialiased h-full">
+  <div class="h-screen flex overflow-hidden">
+    <!-- Desktop Sidebar (Subjects & Uploaded Notes) -->
+    <aside class="glass-panel hidden lg:flex lg:flex-col w-72 shrink-0 border-r h-full">
+      <div class="h-14 px-4 flex items-center justify-between border-b border-indigo-200/40 dark:border-indigo-500/20">
+        <div class="flex items-center gap-2.5">
+          <div class="h-8 w-8 rounded-xl grad-btn flex items-center justify-center font-extrabold text-xs">EP</div>
+          <div>
+            <div class="font-bold text-sm tracking-tight leading-none">ExamPilot Tutor</div>
+            <div class="text-[11px] text-indigo-600 dark:text-indigo-300 mt-0.5">AI Study Companion</div>
+          </div>
+        </div>
+        <button id="new-chat-desktop-btn" class="p-1.5 rounded-lg hover:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300" title="New Chat">
+          <i data-lucide="square-pen" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div id="sidebar-body-desktop" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
+
+      <div class="p-3 border-t border-indigo-200/40 dark:border-indigo-500/20 space-y-1.5">
+        <button data-view-switch="exam_prep" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-amber-500/15 to-pink-500/15 border border-amber-400/30 hover:from-amber-500/25 hover:to-pink-500/25 text-amber-700 dark:text-amber-300 transition-colors">
+          <i data-lucide="flame" class="h-4 w-4 text-amber-500"></i>
+          <span>Exam Prep &amp; PYQ Lab</span>
+        </button>
+                <button data-view-switch="materials" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15 transition-colors">
+          <i data-lucide="folder-open" class="h-4 w-4 text-cyan-500"></i>
+          <span>Study Notes &amp; Files</span>
+        </button>
+        <button data-view-switch="flashcards" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15 transition-colors">
+          <i data-lucide="layers" class="h-4 w-4 text-pink-500"></i>
+          <span>Flashcards &amp; Quick Quiz</span>
+        </button>
+        <button data-view-switch="settings" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15 transition-colors">
+          <i data-lucide="cloud" class="h-4 w-4 text-emerald-500"></i>
+          <span id="sidebar-account-label">Account &amp; Sync</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-drawer" class="fixed inset-0 z-50 hidden lg:hidden">
+      <div id="drawer-backdrop" class="fixed inset-0 bg-black/60 backdrop-blur-xs"></div>
+      <div class="glass-panel relative w-72 max-w-[85vw] h-full border-r flex flex-col z-10">
+        <div class="h-14 px-4 flex items-center justify-between border-b border-indigo-200/40 dark:border-indigo-500/20">
+          <div class="flex items-center gap-2">
+            <div class="h-7 w-7 rounded-lg grad-btn flex items-center justify-center font-bold text-xs">EP</div>
+            <span class="font-bold text-sm">ExamPilot Tutor</span>
+          </div>
+          <button id="close-drawer-btn" class="p-1.5 rounded-lg hover:bg-indigo-500/15" aria-label="Close menu">
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+        <div id="sidebar-body-mobile" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
+        <div class="p-3 border-t border-indigo-200/40 dark:border-indigo-500/20 space-y-1.5">
+          <button data-view-switch="tutor" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15"><i data-lucide="bot" class="h-4 w-4 text-indigo-500"></i> AI Tutor Chat</button>
+          <button data-view-switch="exam_prep" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300"><i data-lucide="flame" class="h-4 w-4 text-amber-500"></i> Exam Prep &amp; PYQ Lab</button>
+          <button data-view-switch="materials" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15"><i data-lucide="folder-open" class="h-4 w-4 text-cyan-500"></i> Study Notes &amp; Files</button>
+          <button data-view-switch="flashcards" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15"><i data-lucide="layers" class="h-4 w-4 text-pink-500"></i> Flashcards &amp; Quiz</button>
+          <button data-view-switch="settings" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-indigo-500/15"><i data-lucide="cloud" class="h-4 w-4 text-emerald-500"></i> Account &amp; Sync</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0 h-full">
+      <!-- Top Bar -->
+      <header class="glass-panel h-14 px-3 sm:px-5 border-b flex items-center justify-between gap-2 shrink-0 z-20">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="open-drawer-btn" class="lg:hidden p-2 -ml-1 rounded-xl hover:bg-indigo-500/15" aria-label="Open menu">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+          <select id="header-model-sel" class="rounded-xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 px-2.5 py-1.5 text-xs font-semibold max-w-[165px] sm:max-w-[230px] truncate focus:outline-none">
+            <option value="gpt-4o-mini" class="text-zinc-900">ChatGPT (GPT-4o Mini)</option>
+            <option value="claude-3-5-sonnet" class="text-zinc-900">Claude 3.5 Sonnet</option>
+            <option value="google/gemini-2.5-flash" class="text-zinc-900">Gemini 2.5 Flash</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="header-sync-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border border-indigo-400/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200">
+            <i data-lucide="cloud" class="h-3.5 w-3.5 text-emerald-500"></i>
+            <span id="header-sync-label" class="hidden sm:inline">Account</span>
+          </button>
+          <button id="palette-btn" class="p-2 rounded-xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/15 via-purple-500/15 to-pink-500/15 text-indigo-600 dark:text-indigo-300" title="Switch Color Theme (Aurora / Ocean / Sunset)" aria-label="Switch color theme">
+            <i data-lucide="palette" class="h-4 w-4"></i>
+          </button>
+          <button id="theme-btn" class="p-2 rounded-xl border border-indigo-400/30 hover:bg-indigo-500/15" title="Light / Dark Mode" aria-label="Toggle dark mode">
+            <i data-lucide="sun" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic View Container -->
+      <div id="main-area" class="flex-1 min-h-0 flex flex-col overflow-hidden"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="fixed top-16 right-3 z-50 space-y-2 max-w-xs pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE, STORAGE & SUPABASE CLOUD ACCOUNTS (Pre-configured ₹0)
+    // =========================================================================
+    const STORAGE_KEY = 'exampilot_tutor_v2';
+    const DEFAULT_SUPABASE_URL = 'https://boytyacalgmidbspayfa.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_0lkHDHgYTYhFfvwoEffeiA_Edok8Ef7';
+    const SUBJECT_COLORS = ['#6366f1', '#ec4899', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
+
+    const TEACH_MODES = [
+      { id: 'simple', label: 'Explain Simply', icon: 'sparkles', hint: 'Explain using everyday analogies, zero heavy jargon, and crystal-clear bullet points.' },
+      { id: 'step_by_step', label: 'Step-by-Step', icon: 'list-ordered', hint: 'Walk through the concept or problem slowly step-by-step like a patient teacher.' },
+      { id: 'easy_notes', label: 'Make Easy Notes', icon: 'file-text', hint: 'Turn this into clean, memorable, exam-ready study notes with key definitions, formulas, and memory tricks.' },
+      { id: 'quiz_me', label: 'Quiz Me', icon: 'help-circle', hint: 'Act as an interactive tutor: ask me ONE good question at a time, wait for my answer, then give kind feedback and the next question.' },
+      { id: 'solve', label: 'Solve Problem', icon: 'calculator', hint: 'Solve the question or numerical completely step-by-step, showing every formula, substitution, and final answer clearly.' },
+      { id: 'exam_tips', label: 'Exam Cheat Sheet', icon: 'flame', hint: 'Give me the highest-yield exam points, likely questions, common mistakes to avoid, and quick revision hooks.' }
+    ];
+
+    function uid() { return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+    function defaultState() {
+      return {
+        settings: { studentName: 'Student', theme: 'dark', palette: 'aurora', aiModel: 'gpt-4o-mini' },
+        subjects: [
+          { id: 'subj_general', name: 'General Studies', color: '#6366f1', chapters: [] }
+        ],
+        activeSubjectId: 'subj_general',
+        activeChapterId: '', // '' means whole subject; otherwise a specific chapter id
+        materials: [],   // { id, subjectId, chapterId, name, type, text, previewImg, createdAt }
+        pyqs: [],        // { id, subjectId, year, name, text, createdAt }
+        examPrep: { selectedChapters: [], analysisResult: '', generatedOutput: '', activeQuiz: null, quizAnswers: {}, quizResult: null },
+        chats: {},       // { [chatKey]: [{ id, role, content, attachment, model, time }] }
+        flashcards: []   // { id, subjectId, front, back }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const p = JSON.parse(raw);
+        return { ...defaultState(), ...p, settings: { ...defaultState().settings, ...(p.settings || {}) } };
+      } catch { return defaultState(); }
+    }
+
+    let state = loadState();
+    let currentView = 'tutor'; // 'tutor' | 'materials' | 'flashcards' | 'settings'
+    let teachMode = 'simple';
+    let pendingUpload = null; // { name, type, text, imageDataUrl }
+    let uploadStatusMsg = '';
+    let aiTyping = false;
+    let cardIdx = 0;
+    let cardFlipped = false;
+    let showAddSubjInline = false;
+    let showAddChapInline = false;
+    let pyqUploadMsg = '';
+    let examPrepBusy = false;
+
+    // Cloud Auth & Sync
+    let cloudClient = null;
+    let cloudUser = null;
+    let cloudSyncStatus = 'Local Only';
+    let cloudSyncTimer = null;
+    let cloudAuthMode = 'signin';
+    let passwordRecoveryMode = false;
+
+    function toast(msg, tone = 'indigo') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const el = document.createElement('div');
+      const bg = {
+        indigo: 'bg-indigo-600 text-white',
+        emerald: 'bg-emerald-600 text-white',
+        amber: 'bg-amber-600 text-white',
+        rose: 'bg-rose-600 text-white'
+      }[tone] || 'bg-indigo-600 text-white';
+      el.className = `px-3.5 py-2.5 rounded-xl text-xs font-medium shadow-lg fade-in pointer-events-auto ${bg}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function saveState() {
+      try {
+        // Strip huge base64 preview images before saving to localStorage if needed
+        const slim = {
+          ...state,
+          materials: state.materials.map(m => ({ ...m, previewImg: undefined }))
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+      } catch {
+        toast('Browser storage full — delete old large files or export backup.', 'amber');
+      }
+      if (cloudClient && cloudUser) {
+        if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(() => pushToCloud(true), 1200);
+      }
+    }
+
+    function updateSyncLabels() {
+      const topLbl = document.getElementById('header-sync-label');
+      const sideLbl = document.getElementById('sidebar-account-label');
+      if (cloudUser?.email) {
+        const short = cloudUser.email.length > 18 ? cloudUser.email.slice(0, 16) + '…' : cloudUser.email;
+        if (topLbl) topLbl.textContent = short;
+        if (sideLbl) sideLbl.textContent = short;
+      } else {
+        if (topLbl) topLbl.textContent = 'Account';
+        if (sideLbl) sideLbl.textContent = 'Account & Sync';
+      }
+    }
+
+    async function initCloud() {
+      if (!window.supabase) return;
+      try {
+        cloudClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        cloudClient.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            passwordRecoveryMode = true;
+            cloudUser = session?.user || cloudUser;
+            updateSyncLabels();
+            currentView = 'settings';
+            toast('Enter your new password below.', 'indigo');
+            render();
+          }
+        });
+        const { data } = await cloudClient.auth.getSession();
+        cloudUser = data?.session?.user || null;
+        updateSyncLabels();
+        if (cloudUser) {
+          cloudSyncStatus = 'Connected';
+          await pullFromCloud(true);
+        }
+      } catch {}
+    }
+
+    async function pushToCloud(silent = false) {
+      if (!cloudClient || !cloudUser) return;
+      try {
+        const slim = { ...state, materials: state.materials.map(m => ({ ...m, previewImg: undefined })) };
+        const { error } = await cloudClient.from('user_vaults').upsert(
+          { user_id: cloudUser.id, vault_json: slim, updated_at: new Date().toISOString() },
+          { onConflict: 'user_id' }
+        );
+        if (error) throw error;
+        cloudSyncStatus = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (!silent) toast('Synced across all your devices!', 'emerald');
+      } catch (err) {
+        cloudSyncStatus = 'Sync Failed';
+        if (!silent) toast('Sync error: ' + (err.message || 'Check permissions'), 'rose');
+      }
+      if (currentView === 'settings') render();
+    }
+
+    async function pullFromCloud(silent = false) {
+      if (!cloudClient || !cloudUser) return;
+      try {
+        const { data, error } = await cloudClient.from('user_vaults').select('vault_json').eq('user_id', cloudUser.id).maybeSingle();
+        if (error) throw error;
+        if (data?.vault_json && data.vault_json.subjects) {
+          state = { ...defaultState(), ...data.vault_json, settings: { ...defaultState().settings, ...(data.vault_json.settings || {}) } };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+          cloudSyncStatus = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          if (!silent) toast('Loaded your synced study vault!', 'emerald');
+          render();
+        } else {
+          await pushToCloud(true);
+        }
+      } catch (err) {
+        if (!silent) toast('Pull error: ' + (err.message || 'Check Supabase'), 'rose');
+      }
+    }
+
+    // =========================================================================
+    // 2. REAL AI VISION & CHAT ENGINE (Puter.js — Zero API Keys, Reads Handwriting!)
+    // =========================================================================
+    function extractPuterText(resp) {
+      if (!resp) return '';
+      if (typeof resp === 'string') return resp.trim();
+      if (resp?.message?.content) {
+        if (Array.isArray(resp.message.content)) {
+          return resp.message.content.map(c => c.text || '').join('\n').trim();
+        }
+        return String(resp.message.content).trim();
+      }
+      if (resp?.text) return String(resp.text).trim();
+      return '';
+    }
+
+    async function callTutorAI(prompt, imageDataUrl = null) {
+      const model = state.settings.aiModel || 'gpt-4o-mini';
+      if (!window.puter?.ai?.chat) {
+        return { ok: false, text: '', error: 'AI engine is still loading. Make sure you are online and try again.' };
+      }
+      try {
+        const resp = imageDataUrl
+          ? await window.puter.ai.chat(prompt, imageDataUrl, { model: model === 'claude-3-5-sonnet' ? 'gpt-4o-mini' : model })
+          : await window.puter.ai.chat(prompt, { model });
+        const text = extractPuterText(resp);
+        return text ? { ok: true, text, model } : { ok: false, text: '', error: 'Empty AI response.' };
+      } catch (err) {
+        return { ok: false, text: '', error: err?.message || 'AI call failed. Allow popup if Puter asks for one-time free sign-in.' };
+      }
+    }
+
+    // Smart File Reader: Uses AI VISION for Photos & Scanned PDFs (NO garbled Tesseract symbols!)
+    async function readUploadedFileSmart(file, onStatus) {
+      const name = file.name || 'Study_File';
+      const ext = (name.split('.').pop() || '').toLowerCase();
+
+      try {
+        // 1. Photos / Handwritten Images -> Resize nicely & read directly with AI Vision!
+        if (['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext)) {
+          onStatus('Preparing image for AI Vision...');
+          const dataUrl = await compressImageFile(file, 1400);
+          onStatus('AI Vision is reading your image / handwriting cleanly...');
+          const visionPrompt = `Carefully read ALL text, handwritten notes, formulas, diagrams, and questions in this image.
+Transcribe it cleanly and accurately in clear Markdown (fix messy handwriting into clean readable text, format math equations cleanly).
+Do NOT output garbled symbols. If something is unclear, briefly note [unclear].`;
+          const ai = await callTutorAI(visionPrompt, dataUrl);
+          if (ai.ok) {
+            return { ok: true, name, type: 'image', text: ai.text, imageDataUrl: dataUrl };
+          }
+          // Even if user hasn't signed in to Puter yet, keep the image attached so sending a chat message uses Vision directly!
+          return { ok: true, name, type: 'image', text: '[Image attached — AI Vision will read this directly when you send your message]', imageDataUrl: dataUrl };
+        }
+
+        // 2. TXT / MD / CSV
+        if (['txt', 'md', 'markdown', 'csv'].includes(ext)) {
+          onStatus('Reading text file...');
+          const text = (await file.text()).trim();
+          return text ? { ok: true, name, type: 'text', text } : { ok: false, error: 'File is empty.' };
+        }
+
+        // 3. Word (.docx)
+        if (ext === 'docx') {
+          if (!window.mammoth) return { ok: false, error: 'Word reader still loading. Try again in 2 seconds.' };
+          onStatus('Reading Word document (.docx)...');
+          const buf = await file.arrayBuffer();
+          const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
+          const text = (res.value || '').trim();
+          return text ? { ok: true, name, type: 'docx', text } : { ok: false, error: 'No text found inside this Word file.' };
+        }
+
+        // 4. PowerPoint (.pptx)
+        if (ext === 'pptx') {
+          if (!window.JSZip) return { ok: false, error: 'PowerPoint reader still loading. Try again in 2 seconds.' };
+          onStatus('Reading PowerPoint slides (.pptx)...');
+          const buf = await file.arrayBuffer();
+          const zip = await window.JSZip.loadAsync(buf);
+          const slideFiles = Object.keys(zip.files)
+            .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+            .sort((a, b) => parseInt(a.match(/slide(\d+)/i)?.[1] || '0', 10) - parseInt(b.match(/slide(\d+)/i)?.[1] || '0', 10));
+          const slides = [];
+          for (let i = 0; i < slideFiles.length; i++) {
+            onStatus(`Reading slide ${i + 1} of ${slideFiles.length}...`);
+            const xml = await zip.files[slideFiles[i]].async('string');
+            const joined = [...xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)]
+              .map(m => m[1].replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'"))
+              .join(' ').replace(/\s+/g, ' ').trim();
+            if (joined) slides.push(`### Slide ${i + 1}\n${joined}`);
+          }
+          const full = slides.join('\n\n').trim();
+          return full ? { ok: true, name, type: 'pptx', text: full } : { ok: false, error: 'No text found in slides.' };
+        }
+
+        // 5. PDF (Digital text + AI VISION for scanned/photo PDF pages — NO garbled Tesseract!)
+        if (ext === 'pdf') {
+          if (!window.pdfjsLib) return { ok: false, error: 'PDF reader still loading. Try again in 2 seconds.' };
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          onStatus('Opening PDF...');
+          const buf = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+          const pages = [];
+          let firstPhotoDataUrl = null;
+          let visionCount = 0;
+          const maxVisionPages = 8;
+
+          for (let i = 1; i <= pdf.numPages; i++) {
+            onStatus(`Reading PDF page ${i} of ${pdf.numPages}...`);
+            const page = await pdf.getPage(i);
+            const tc = await page.getTextContent();
+            let pageText = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+
+            // Photo/Scanned PDF page -> Render cleanly & read with AI Vision!
+            if (pageText.length < 30 && visionCount < maxVisionPages) {
+              visionCount++;
+              onStatus(`Page ${i}/${pdf.numPages} is a photo — AI Vision is reading it clearly...`);
+              const vp = page.getViewport({ scale: 1.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(vp.width);
+              canvas.height = Math.round(vp.height);
+              await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+              const imgUrl = canvas.toDataURL('image/jpeg', 0.84);
+              if (!firstPhotoDataUrl) firstPhotoDataUrl = imgUrl;
+
+              const ai = await callTutorAI(
+                'Read and transcribe all study notes, headings, equations, and questions from this scanned PDF page into clean, readable Markdown text. Never output garbled symbols.',
+                imgUrl
+              );
+              if (ai.ok) pageText = ai.text;
+            }
+            if (pageText) pages.push(`### Page ${i}\n${pageText}`);
+          }
+
+          const full = pages.join('\n\n').trim();
+          if (!full && firstPhotoDataUrl) {
+            return { ok: true, name, type: 'pdf', text: '[Scanned PDF attached — AI Vision will read it when you send your message]', imageDataUrl: firstPhotoDataUrl };
+          }
+          if (!full) return { ok: false, error: 'Could not extract text from this PDF.' };
+          return { ok: true, name, type: 'pdf', text: full, imageDataUrl: firstPhotoDataUrl };
+        }
+
+        return { ok: false, error: `Unsupported file ".${ext}". Use PDF, PowerPoint (.pptx), Word (.docx), Photos (JPG/PNG), or TXT/MD.` };
+      } catch (err) {
+        return { ok: false, error: 'Could not read file: ' + (err.message || 'Unknown error') };
+      }
+    }
+
+    function compressImageFile(file, maxDim = 1400) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.85));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Clean Markdown -> Safe HTML Renderer for Chat Replies
+    function renderMarkdown(md) {
+      let html = esc(md || '');
+      // Code blocks
+      html = html.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
+      // Headings
+      html = html.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^##\s+(.+)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^#\s+(.+)$/gm, '<h3>$1</h3>');
+      // Bold & inline code
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Bullet lists
+      html = html.replace(/^[-•*]\s+(.+)$/gm, '<li>$1</li>');
+      html = html.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+      html = html.replace(/<\/ul>\s*<ul>/g, '');
+      // Paragraphs / line breaks
+      html = html.replace(/\n\n+/g, '</p><p>');
+      html = html.replace(/\n/g, '<br>');
+      return `<div class="prose-chat"><p>${html}</p></div>`;
+    }
+
+    function getActiveSubject() {
+      const s = state.subjects.find(x => x.id === state.activeSubjectId) || state.subjects[0];
+      if (s && !Array.isArray(s.chapters)) s.chapters = [];
+      return s;
+    }
+
+    function getActiveChapter() {
+      const subj = getActiveSubject();
+      if (!subj || !state.activeChapterId) return null;
+      return (subj.chapters || []).find(c => c.id === state.activeChapterId) || null;
+    }
+
+    function getChatKey(subjectId, chapterId = '') {
+      return chapterId ? `${subjectId}::${chapterId}` : subjectId;
+    }
+
+    function getSubjectMaterials(subjectId, chapterId = '') {
+      return state.materials.filter(m => m.subjectId === subjectId && (!chapterId || !m.chapterId || m.chapterId === chapterId));
+    }
+
+    function getSubjectChat(subjectId, chapterId = '') {
+      const key = getChatKey(subjectId, chapterId);
+      if (!state.chats[key]) state.chats[key] = [];
+      return state.chats[key];
+    }
+
+    function findRelevantContext(query, subjectId) {
+      const mats = getSubjectMaterials(subjectId);
+      if (!mats.length) return '';
+      const qWords = query.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+      const chunks = [];
+      for (const m of mats) {
+        const parts = (m.text || '').split(/\n\n+/);
+        for (const p of parts) {
+          if (p.trim().length < 20) continue;
+          const low = p.toLowerCase();
+          let score = 1;
+          for (const w of qWords) if (low.includes(w)) score += 3;
+          chunks.push({ file: m.name, text: p.trim(), score });
+        }
+      }
+      chunks.sort((a, b) => b.score - a.score);
+      let out = '';
+      for (const c of chunks.slice(0, 8)) {
+        const entry = `[From "${c.file}"]:\n${c.text}\n\n`;
+        if (out.length + entry.length > 7500) break;
+        out += entry;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 3. SEND MESSAGE TO AI TUTOR (Real Conversational Teaching!)
+    // =========================================================================
+    async function sendTutorMessage(userText) {
+      const subj = getActiveSubject();
+      if (!subj || aiTyping) return;
+      const chap = getActiveChapter();
+      const chat = getSubjectChat(subj.id, chap?.id || '');
+
+      // If there's a pending uploaded file, save it to this subject's materials first
+      let attachedImg = null;
+      let attachedName = '';
+      if (pendingUpload) {
+        attachedName = pendingUpload.name;
+        attachedImg = pendingUpload.imageDataUrl || null;
+        if (!state.materials.some(m => m.subjectId === subj.id && m.name === pendingUpload.name && m.text === pendingUpload.text)) {
+          state.materials.unshift({
+            id: uid(),
+            subjectId: subj.id,
+            chapterId: chap?.id || '',
+            name: pendingUpload.name,
+            type: pendingUpload.type,
+            text: pendingUpload.text,
+            previewImg: pendingUpload.imageDataUrl,
+            createdAt: new Date().toLocaleDateString()
+          });
+        }
+        pendingUpload = null;
+        uploadStatusMsg = '';
+      }
+
+      const finalUserMsg = userText.trim() || (attachedName ? `Teach me "${attachedName}" in an easy, clear way.` : '');
+      if (!finalUserMsg) return;
+
+      chat.push({
+        id: uid(),
+        role: 'user',
+        content: finalUserMsg,
+        attachment: attachedName,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      aiTyping = true;
+      saveState();
+      render();
+      scrollChatBottom();
+
+      // Build rich tutor prompt with conversation history + student's uploaded materials
+      const modeObj = TEACH_MODES.find(m => m.id === teachMode) || TEACH_MODES[0];
+      const studyContext = findRelevantContext(finalUserMsg, subj.id);
+      const recentHistory = chat.slice(-7, -1).map(m => `${m.role === 'user' ? 'Student' : 'Tutor'}: ${m.content.slice(0, 600)}`).join('\n');
+
+      const fullPrompt = `You are ExamPilot, a warm, brilliant personal AI tutor helping a student master "${subj.name}"${chap ? ` — specifically Chapter: "${chap.title}"` : ""}.
+YOUR TEACHING STYLE (${modeObj.label}): ${modeObj.hint}
+
+IMPORTANT RULES:
+- Make difficult concepts genuinely EASY to understand with analogies, clear structure, and worked examples.
+- Use clean Markdown headings (###), bullet points, and bold key terms so it is effortless to read on a phone.
+- Prioritize the student's uploaded study notes below whenever available, and mention which file you're teaching from.
+- Never overwhelm the student with walls of jargon; end with 1 quick check-in question or next topic suggestion.
+
+${studyContext ? `STUDENT'S UPLOADED STUDY MATERIAL FOR ${subj.name}:\n${studyContext}` : '(No study files uploaded for this subject yet — teach from your subject expertise clearly.)'}
+
+${recentHistory ? `RECENT CONVERSATION:\n${recentHistory}\n` : ''}
+STUDENT'S MESSAGE:
+${finalUserMsg}`;
+
+      const res = await callTutorAI(fullPrompt, attachedImg);
+      aiTyping = false;
+
+      if (res.ok) {
+        chat.push({
+          id: uid(),
+          role: 'assistant',
+          content: res.text,
+          model: res.model,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+      } else {
+        chat.push({
+          id: uid(),
+          role: 'assistant',
+          content: `### Couldn't Reach AI Right Now\n${res.error}\n\n- Make sure your browser allows popups for the one-time free Puter sign-in (₹0, no API key needed).\n- Or try switching between **ChatGPT**, **Claude**, and **Gemini** in the top dropdown and ask again!`,
+          model: 'status',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+      }
+
+      saveState();
+      render();
+      scrollChatBottom();
+    }
+
+    function scrollChatBottom() {
+      setTimeout(() => {
+        const el = document.getElementById('chat-scroll');
+        if (el) el.scrollTop = el.scrollHeight;
+      }, 40);
+    }
+
+    // =========================================================================
+    // 4. VIEW RENDERERS (Tutor-First, Colorful Gradients, Mobile-Perfect)
+    // =========================================================================
+    function renderSidebarContent() {
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-indigo-300/70">Your Subjects</span>
+            <button data-toggle-add-subj="1" class="text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline">+ New</button>
+          </div>
+
+          ${showAddSubjInline ? `
+            <form data-add-subj-form="1" class="flex gap-1.5">
+              <input name="name" required placeholder="e.g. Physics, DBMS..." class="flex-1 min-w-0 rounded-lg border border-indigo-400/40 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg grad-btn text-xs font-medium">Add</button>
+            </form>
+          ` : ''}
+
+          <div class="space-y-1">
+            ${state.subjects.map(s => {
+              const active = s.id === state.activeSubjectId && currentView === 'tutor';
+              const matCnt = getSubjectMaterials(s.id).length;
+              return `
+                <div class="group flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 cursor-pointer transition-all ${active ? 'grad-pill-active' : 'hover:bg-indigo-500/10'}">
+                  <button data-pick-subj="${s.id}" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                    <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background:${active ? '#ffffff' : s.color}"></span>
+                    <span class="text-xs font-medium truncate">${esc(s.name)}</span>
+                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${matCnt ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white/25 text-white' : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'}">${matCnt}</span>` : ''}
+                    ${state.subjects.length > 1 ? `<button data-del-subj="${s.id}" class="opacity-60 hover:opacity-100 p-0.5" title="Delete subject"><i data-lucide="trash-2" class="h-3 w-3"></i></button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Chapters for Active Subject -->
+        <div class="space-y-2 pt-2 border-t border-indigo-200/30 dark:border-indigo-500/20">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-indigo-300/70 truncate">Chapters (${esc(getActiveSubject()?.name || '')})</span>
+            <button data-toggle-add-chap="1" class="text-xs font-semibold text-cyan-600 dark:text-cyan-300 hover:underline shrink-0">+ Chapter</button>
+          </div>
+
+          ${showAddChapInline ? `
+            <form data-add-chap-form="1" class="flex gap-1.5">
+              <input name="title" required placeholder="e.g. Ch 1: Deadlocks" class="flex-1 min-w-0 rounded-lg border border-cyan-400/40 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-lg grad-btn text-xs font-medium">Add</button>
+            </form>
+          ` : ''}
+
+          <div class="space-y-1">
+            <button data-pick-chap="" class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-2 transition-colors ${!state.activeChapterId && currentView === 'tutor' ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-200 border border-cyan-400/40' : 'hover:bg-indigo-500/10 text-zinc-600 dark:text-zinc-300'}">
+              <i data-lucide="layers" class="h-3.5 w-3.5 shrink-0"></i>
+              <span class="truncate">All Chapters (Whole Subject)</span>
+            </button>
+            ${(getActiveSubject()?.chapters || []).map(ch => {
+              const isAct = state.activeChapterId === ch.id && currentView === 'tutor';
+              return `
+                <div class="flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-xl text-xs transition-colors ${isAct ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-200 border border-cyan-400/40 font-semibold' : 'hover:bg-indigo-500/10 text-zinc-600 dark:text-zinc-300'}">
+                  <button data-pick-chap="${ch.id}" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                    <i data-lucide="book-open" class="h-3.5 w-3.5 shrink-0 text-cyan-500"></i>
+                    <span class="truncate">${esc(ch.title)}</span>
+                  </button>
+                  <button data-del-chap="${ch.id}" class="opacity-60 hover:opacity-100 text-rose-500 p-0.5 shrink-0" title="Delete chapter"><i data-lucide="x" class="h-3 w-3"></i></button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-indigo-200/30 dark:border-indigo-500/20">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-indigo-300/70">Uploaded Notes</span>
+            <button data-view-switch="materials" class="text-[11px] text-indigo-600 dark:text-indigo-300 hover:underline">Manage</button>
+          </div>
+          ${(() => {
+            const mats = getSubjectMaterials(state.activeSubjectId);
+            if (!mats.length) return `<p class="text-[11px] text-zinc-500 px-1">Attach any PDF, PPT, Word doc, or photo of notes right in the chat below.</p>`;
+            return mats.slice(0, 6).map(m => `
+              <button data-quick-teach="${m.id}" class="w-full text-left px-2.5 py-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 transition-colors flex items-center gap-2">
+                <i data-lucide="file-text" class="h-3.5 w-3.5 text-cyan-500 shrink-0"></i>
+                <span class="text-xs truncate">${esc(m.name)}</span>
+              </button>
+            `).join('');
+          })()}
+        </div>
+      `;
+    }
+
+    function renderTutorView() {
+      const subj = getActiveSubject();
+      const chap = getActiveChapter();
+      const chat = getSubjectChat(subj.id, chap?.id || '');
+      const mats = getSubjectMaterials(subj.id, chap?.id || '');
+      const focusLabel = chap ? `${subj.name} › ${chap.title}` : subj.name;
+
+      return `
+        <div class="flex-1 min-h-0 flex flex-col">
+          <!-- Chat Messages Scroll Area -->
+          <div id="chat-scroll" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-4">
+            <div class="max-w-3xl mx-auto space-y-4">
+              ${chat.length === 0 ? `
+                <!-- Vibrant Welcome Tutor Hero -->
+                <div class="rounded-2xl p-5 sm:p-7 text-white shadow-xl fade-in" style="background: linear-gradient(135deg, var(--ep-1) 0%, var(--ep-2) 52%, var(--ep-3) 100%);">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-semibold backdrop-blur-sm mb-3">
+                    <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> ${esc(focusLabel)} · Personal AI Tutor
+                  </div>
+                  <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">What do you want to understand today?</h1>
+                  <p class="text-xs sm:text-sm text-white/90 mt-1.5 leading-relaxed">
+                    Upload a <strong>photo of handwritten notes</strong>, a <strong>scanned or normal PDF</strong>, <strong>PowerPoint (.pptx)</strong>, or <strong>Word (.docx)</strong>—AI Vision reads it clearly (no garbled symbols!) and teaches you step-by-step like a real tutor.
+                  </p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
+                    <button data-starter="Explain the most important concepts of ${esc(focusLabel)} in super simple language with examples." class="text-left p-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-xs font-medium transition-colors">
+                      ✨ Explain ${esc(focusLabel)} simply with analogies
+                    </button>
+                    <button data-starter="Quiz me on ${esc(focusLabel)} one question at a time and explain whenever I make a mistake." class="text-left p-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-xs font-medium transition-colors">
+                      🎯 Quiz me interactively (1 question at a time)
+                    </button>
+                    <button data-starter="Create easy last-minute revision notes with key formulas and definitions for ${esc(focusLabel)}." class="text-left p-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm text-xs font-medium transition-colors">
+                      📝 Make an easy cheat-sheet &amp; formula guide
+                    </button>
+                    <button id="hero-upload-trigger" class="text-left p-3 rounded-xl bg-white/25 hover:bg-white/35 backdrop-blur-sm text-xs font-semibold transition-colors">
+                      📎 Upload Photo / PDF / PPT / Word Notes →
+                    </button>
+                  </div>
+                </div>
+
+                ${mats.length ? `
+                  <div class="card p-4 space-y-2">
+                    <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-300">Your Uploaded Notes for ${esc(subj.name)} (tap to study):</div>
+                    <div class="flex flex-wrap gap-2">
+                      ${mats.map(m => `<button data-quick-teach="${m.id}" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-xs font-medium inline-flex items-center gap-1.5"><i data-lucide="book-open" class="h-3.5 w-3.5 text-cyan-500"></i> Teach me: ${esc(m.name)}</button>`).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              ` : chat.map(m => `
+                <div class="flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} fade-in">
+                  ${m.attachment ? `<span class="mb-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 inline-flex items-center gap-1"><i data-lucide="paperclip" class="h-3 w-3"></i> ${esc(m.attachment)}</span>` : ''}
+                  <div class="max-w-[92%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm ${m.role === 'user' ? 'user-bubble rounded-br-sm' : 'ai-bubble rounded-bl-sm'}">
+                    ${m.role === 'user' ? `<div class="whitespace-pre-wrap leading-relaxed">${esc(m.content)}</div>` : renderMarkdown(m.content)}
+                  </div>
+                  <div class="mt-1 px-1 text-[10px] text-zinc-500 flex items-center gap-2">
+                    <span>${m.time || ''}</span>
+                    ${m.model && m.model !== 'status' ? `<span class="text-indigo-500 dark:text-indigo-300 font-medium">${esc(m.model)}</span>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+
+              ${aiTyping ? `
+                <div class="flex items-start fade-in">
+                  <div class="ai-bubble rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
+                    <span class="typing-dot h-2 w-2 rounded-full bg-indigo-500"></span>
+                    <span class="typing-dot h-2 w-2 rounded-full bg-purple-500"></span>
+                    <span class="typing-dot h-2 w-2 rounded-full bg-pink-500"></span>
+                    <span class="text-xs text-zinc-500 ml-1.5">Tutor is thinking...</span>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Bottom Composer (Teaching Mode Chips + File Attach + Message Input) -->
+          <div class="glass-panel border-t px-3 sm:px-6 py-2.5 shrink-0">
+            <div class="max-w-3xl mx-auto space-y-2">
+              <!-- Teaching Style Chips -->
+              <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+                ${TEACH_MODES.map(m => `
+                  <button data-teach-mode="${m.id}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border inline-flex items-center gap-1 transition-all ${teachMode === m.id ? 'grad-pill-active' : 'border-indigo-400/30 bg-indigo-500/5 hover:bg-indigo-500/15 text-zinc-700 dark:text-indigo-200'}">
+                    <i data-lucide="${m.icon}" class="h-3 w-3"></i> ${m.label}
+                  </button>
+                `).join('')}
+              </div>
+
+              ${uploadStatusMsg ? `
+                <div class="px-3 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-xs text-cyan-700 dark:text-cyan-200 flex items-center justify-between gap-2">
+                  <span class="truncate">${esc(uploadStatusMsg)}</span>
+                  ${pendingUpload ? `<button id="clear-pending-btn" class="text-rose-500 font-semibold shrink-0">Remove</button>` : ''}
+                </div>
+              ` : ''}
+
+              <form id="chat-form" class="flex items-end gap-2">
+                <label class="p-2.5 rounded-xl border border-indigo-400/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 cursor-pointer shrink-0" title="Attach Photo, PDF, PowerPoint, Word, or Text">
+                  <i data-lucide="paperclip" class="h-5 w-5"></i>
+                  <input id="chat-file-input" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" class="hidden" />
+                </label>
+                <textarea id="chat-input" rows="1" placeholder="Ask anything, paste a question, or attach notes/photos..." class="flex-1 min-w-0 rounded-xl border border-indigo-400/40 bg-white/90 dark:bg-zinc-950/90 px-3.5 py-2.5 text-sm resize-none max-h-32 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"></textarea>
+                <button type="submit" ${aiTyping ? 'disabled' : ''} class="p-2.5 px-4 rounded-xl grad-btn text-sm font-semibold shrink-0 inline-flex items-center gap-1.5 disabled:opacity-50">
+                  <i data-lucide="send" class="h-4 w-4"></i>
+                  <span class="hidden sm:inline">Send</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMaterialsView() {
+      const subj = getActiveSubject();
+      const mats = getSubjectMaterials(subj.id);
+      return `
+        <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="max-w-4xl mx-auto space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 class="text-xl font-bold">Study Notes &amp; Files — ${esc(subj.name)}</h1>
+                <p class="text-xs text-zinc-500">Upload photos of handwritten notes, scanned/digital PDFs, PowerPoint (.pptx), Word (.docx), or TXT/MD. AI Vision reads photos cleanly without gibberish symbols.</p>
+              </div>
+              <label class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold cursor-pointer inline-flex items-center gap-2 self-start">
+                <i data-lucide="upload" class="h-4 w-4"></i> Upload File / Photo
+                <input id="mat-file-input" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" class="hidden" />
+              </label>
+            </div>
+
+            ${uploadStatusMsg ? `<div class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-xs text-cyan-700 dark:text-cyan-200">${esc(uploadStatusMsg)}</div>` : ''}
+
+            ${mats.length === 0 ? `
+              <div class="card p-10 text-center space-y-3">
+                <div class="text-base font-semibold">No study files uploaded for ${esc(subj.name)} yet</div>
+                <p class="text-xs text-zinc-500 max-w-md mx-auto">Upload a photo of your notebook, a textbook PDF, lecture slides, or a Word doc—then tap "Teach Me" to learn it effortlessly.</p>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${mats.map(m => `
+                  <div class="card p-4 space-y-3 flex flex-col justify-between">
+                    <div class="space-y-2">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="font-semibold text-sm truncate">${esc(m.name)}</div>
+                          <div class="text-[11px] text-zinc-500 uppercase">${esc(m.type)} · ${(m.text || '').split(/\s+/).length} words</div>
+                        </div>
+                        <button data-del-mat="${m.id}" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 shrink-0"><i data-lucide="trash-2" class="h-4 w-4"></i></button>
+                      </div>
+                      <p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-4 whitespace-pre-wrap">${esc((m.text || '').slice(0, 260))}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 pt-2">
+                      <button data-quick-teach="${m.id}" class="flex-1 py-2 px-3 rounded-xl grad-btn text-xs font-semibold">Teach Me This</button>
+                      <button data-make-cards="${m.id}" class="py-2 px-3 rounded-xl border border-indigo-400/40 bg-indigo-500/10 text-xs font-medium">Make Flashcards</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFlashcardsView() {
+      const subj = getActiveSubject();
+      const cards = state.flashcards.filter(c => c.subjectId === subj.id);
+      const cur = cards[cardIdx] || null;
+      return `
+        <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="max-w-2xl mx-auto space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 class="text-xl font-bold">Flashcards — ${esc(subj.name)}</h1>
+                <p class="text-xs text-zinc-500">Tap any card to flip and test your memory.</p>
+              </div>
+              <button id="ai-gen-cards-btn" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold inline-flex items-center gap-1.5 self-start">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> AI Generate Cards from Notes
+              </button>
+            </div>
+
+            ${cur ? `
+              <div class="card p-6 text-center space-y-4">
+                <div class="text-xs text-zinc-500">Card ${cardIdx + 1} of ${cards.length}</div>
+                <div id="fc-flip-area" class="min-h-[180px] flex flex-col items-center justify-center p-6 rounded-2xl cursor-pointer select-none transition-all ${cardFlipped ? 'user-bubble' : 'bg-indigo-500/10 border border-indigo-400/40'}">
+                  <div class="text-[11px] uppercase tracking-wider font-semibold mb-2 opacity-80">${cardFlipped ? 'Answer' : 'Question (Tap to Flip)'}</div>
+                  <p class="text-base font-semibold leading-relaxed">${esc(cardFlipped ? cur.back : cur.front)}</p>
+                </div>
+                <div class="flex justify-center gap-2">
+                  <button id="fc-prev" class="px-3.5 py-2 rounded-xl border border-indigo-400/30 text-xs font-medium">Previous</button>
+                  <button id="fc-flip" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold">Flip</button>
+                  <button id="fc-next" class="px-3.5 py-2 rounded-xl border border-indigo-400/30 text-xs font-medium">Next</button>
+                  <button data-del-fc="${cur.id}" class="px-3 py-2 rounded-xl text-rose-500 hover:bg-rose-500/10 text-xs">Delete</button>
+                </div>
+              </div>
+            ` : `
+              <div class="card p-8 text-center text-xs text-zinc-500">No flashcards yet for ${esc(subj.name)}. Click "AI Generate Cards from Notes" or add one below!</div>
+            `}
+
+            <form id="add-fc-form" class="card p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input name="front" required placeholder="Question / Term" class="rounded-xl border border-indigo-400/30 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+              <input name="back" required placeholder="Simple Answer / Formula" class="rounded-xl border border-indigo-400/30 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+              <button type="submit" class="px-3 py-2 rounded-xl grad-btn text-xs font-semibold">+ Add Card</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExamPrepView() {
+      const subj = getActiveSubject();
+      const chapters = subj?.chapters || [];
+      const ep = state.examPrep || { selectedChapters: [], analysisResult: '', generatedOutput: '', activeQuiz: null, quizAnswers: {}, quizResult: null };
+      const subjPyqs = (state.pyqs || []).filter(p => p.subjectId === subj.id);
+      const selectedSet = new Set(ep.selectedChapters || []);
+
+      return `
+        <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="max-w-4xl mx-auto space-y-5 pb-10">
+            <!-- Header Banner -->
+            <div class="rounded-2xl p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(135deg, #f43f5e 0%, #a855f7 55%, #6366f1 100%);">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-semibold mb-2">
+                  <i data-lucide="flame" class="h-3.5 w-3.5"></i> Dedicated Exam Preparation Lab
+                </div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Exam Prep &amp; PYQ Analyser</h1>
+                <p class="text-xs sm:text-sm text-white/90 mt-1">Pick the exact chapters coming in your exam, optionally upload Previous Year Question Papers, and let AI prepare you strategically.</p>
+              </div>
+              <select id="ep-subject-sel" class="w-full sm:w-52 rounded-xl bg-white/20 border border-white/30 text-white px-3 py-2 text-xs font-semibold backdrop-blur-sm">
+                ${state.subjects.map(s => `<option value="${s.id}" ${s.id === subj.id ? 'selected' : ''} class="text-zinc-900">${esc(s.name)}</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- Step 1: Choose Chapters for Exam -->
+            <div class="card p-5 space-y-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 class="text-sm font-bold">1. Choose Chapters for This Exam (${esc(subj.name)})</h2>
+                  <p class="text-xs text-zinc-500">Select only the chapters included in your upcoming test or exam.</p>
+                </div>
+                <div class="flex gap-2">
+                  <button id="ep-select-all-ch" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-medium">Select All</button>
+                  <button id="ep-clear-ch" class="px-2.5 py-1 rounded-lg border border-indigo-400/30 text-xs">Clear</button>
+                </div>
+              </div>
+
+              ${chapters.length === 0 ? `
+                <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-400/25 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span>No chapters added to <strong>${esc(subj.name)}</strong> yet. Add chapters below or in the sidebar:</span>
+                  <form id="ep-quick-chap-form" class="flex gap-1.5">
+                    <input name="title" required placeholder="e.g. Ch 1: Process Scheduling" class="rounded-lg border border-indigo-400/40 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg grad-btn text-xs font-semibold">+ Add</button>
+                  </form>
+                </div>
+              ` : `
+                <div class="flex flex-wrap gap-2">
+                  ${chapters.map(ch => {
+                    const checked = selectedSet.has(ch.id);
+                    return `
+                      <button data-ep-toggle-ch="${ch.id}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition-all inline-flex items-center gap-1.5 ${checked ? 'grad-pill-active' : 'border-indigo-400/30 bg-indigo-500/5 hover:bg-indigo-500/15'}">
+                        <i data-lucide="${checked ? 'check-circle-2' : 'circle'}" class="h-3.5 w-3.5"></i>
+                        ${esc(ch.title)}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <!-- Step 2: Optional PYQ Upload & AI Analysis -->
+            <div class="card p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-sm font-bold">2. Previous Year Question Papers (Optional)</h2>
+                  <p class="text-xs text-zinc-500">Upload photos of past papers, scanned/digital PDFs, Word, or PPTX—AI Vision reads them cleanly and spots repeated questions &amp; patterns.</p>
+                </div>
+                <label class="px-3.5 py-2 rounded-xl grad-btn text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 self-start shrink-0">
+                  <i data-lucide="file-up" class="h-4 w-4"></i> Upload PYQ Paper
+                  <input id="ep-pyq-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" class="hidden" />
+                </label>
+              </div>
+
+              ${pyqUploadMsg ? `<div class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-xs text-cyan-700 dark:text-cyan-200">${esc(pyqUploadMsg)}</div>` : ''}
+
+              ${subjPyqs.length > 0 ? `
+                <div class="space-y-2">
+                  <div class="flex flex-wrap gap-2">
+                    ${subjPyqs.map(p => `
+                      <div class="px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-xs flex items-center gap-2">
+                        <i data-lucide="file-search" class="h-3.5 w-3.5 text-amber-500"></i>
+                        <span class="font-medium truncate max-w-[180px]">${esc(p.name)}</span>
+                        <button data-del-pyq="${p.id}" class="text-rose-500 hover:opacity-80"><i data-lucide="x" class="h-3.5 w-3.5"></i></button>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <button id="ep-analyze-pyq-btn" ${examPrepBusy ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
+                    <i data-lucide="sparkles" class="h-4 w-4"></i> ${examPrepBusy ? 'Analyzing PYQs...' : 'Analyze PYQs (Repeated Questions & Priority Topics)'}
+                  </button>
+                </div>
+              ` : `<p class="text-xs text-zinc-500">No PYQ papers uploaded for ${esc(subj.name)} yet. You can still generate targeted exam prep from your selected chapters below!</p>`}
+
+              ${ep.analysisResult ? `
+                <div class="p-4 rounded-xl bg-white/70 dark:bg-zinc-950/60 border border-amber-400/30 text-sm">
+                  ${renderMarkdown(ep.analysisResult)}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Step 3: Targeted Exam Prep Generators -->
+            <div class="card p-5 space-y-4">
+              <h2 class="text-sm font-bold">3. Prepare for Your Selected Chapters</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button id="ep-gen-cheatsheet" ${examPrepBusy ? 'disabled' : ''} class="p-3 rounded-xl grad-btn text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
+                  <i data-lucide="zap" class="h-4 w-4"></i> Crash-Course Cheat Sheet
+                </button>
+                <button id="ep-gen-likely" ${examPrepBusy ? 'disabled' : ''} class="p-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
+                  <i data-lucide="target" class="h-4 w-4"></i> Important &amp; Likely Questions
+                </button>
+                <button id="ep-gen-mock" ${examPrepBusy ? 'disabled' : ''} class="p-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
+                  <i data-lucide="check-square" class="h-4 w-4"></i> Take Practice Mock Test
+                </button>
+              </div>
+
+              ${ep.generatedOutput ? `
+                <div class="p-4 rounded-xl bg-white/70 dark:bg-zinc-950/60 border border-indigo-400/30 text-sm">
+                  ${renderMarkdown(ep.generatedOutput)}
+                </div>
+              ` : ''}
+
+              ${ep.activeQuiz ? `
+                <div class="space-y-3 pt-2 border-t border-indigo-400/25">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-indigo-600 dark:text-indigo-300">Targeted Exam Practice Test</h3>
+                    ${ep.quizResult ? `<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-500">Score: ${ep.quizResult.score} / ${ep.quizResult.total} (${ep.quizResult.pct}%)</span>` : ''}
+                  </div>
+                  <form id="ep-quiz-form" class="space-y-3">
+                    ${ep.activeQuiz.map((q, idx) => {
+                      const resRow = ep.quizResult?.rows?.[idx];
+                      return `
+                        <div class="p-3.5 rounded-xl bg-white/70 dark:bg-zinc-950/60 border ${resRow ? (resRow.ok ? 'border-emerald-500/50' : 'border-rose-500/50') : 'border-indigo-400/25'} space-y-2">
+                          <div class="text-xs sm:text-sm font-semibold">${idx + 1}. ${esc(q.question)}</div>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${(q.options || []).map(opt => `
+                              <label class="p-2 rounded-lg border border-indigo-400/25 text-xs flex items-center gap-2 cursor-pointer ${(ep.quizAnswers?.[idx] === opt) ? 'bg-indigo-500/20 border-indigo-400' : ''}">
+                                <input type="radio" name="epq_${idx}" value="${esc(opt)}" ${ep.quizAnswers?.[idx] === opt ? 'checked' : ''} ${ep.quizResult ? 'disabled' : ''} />
+                                <span>${esc(opt)}</span>
+                              </label>
+                            `).join('')}
+                          </div>
+                          ${resRow ? `<div class="text-xs ${resRow.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}"><strong>${resRow.ok ? 'Correct!' : 'Answer: ' + esc(q.answer)}</strong> — ${esc(q.explanation || '')}</div>` : ''}
+                        </div>
+                      `;
+                    }).join('')}
+                    ${!ep.quizResult ? `<button type="submit" class="px-5 py-2 rounded-xl grad-btn text-xs font-semibold">Submit &amp; Grade Test</button>` : `<button type="button" id="ep-clear-quiz" class="px-4 py-2 rounded-xl border border-indigo-400/40 text-xs font-medium">Clear Test</button>`}
+                  </form>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettingsView() {
+      return `
+        <div class="flex-1 overflow-y-auto p-3 sm:p-6">
+          <div class="max-w-2xl mx-auto space-y-5">
+            <div>
+              <h1 class="text-xl font-bold">Account, Cloud Sync &amp; Backup</h1>
+              <p class="text-xs text-zinc-500">Sign in to sync your subjects, notes, chats, and flashcards across your phone and laptop for ₹0.</p>
+            </div>
+
+            <div class="card p-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="text-sm font-semibold flex items-center gap-2"><i data-lucide="cloud" class="h-4 w-4 text-emerald-500"></i> Cloud Account Sync</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${cloudUser ? 'bg-emerald-500/15 text-emerald-500' : 'bg-indigo-500/15 text-indigo-500'}">${esc(cloudSyncStatus)}</span>
+              </div>
+
+              ${passwordRecoveryMode ? `
+                <form id="newpass-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input name="newPassword" type="password" required minlength="6" placeholder="New password (6+ chars)" class="sm:col-span-2 rounded-xl border border-indigo-400/40 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                  <button type="submit" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold">Update Password</button>
+                </form>
+              ` : cloudUser ? `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+                  <div>
+                    <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Signed In &amp; Syncing</div>
+                    <div class="text-sm font-medium mt-0.5">${esc(cloudUser.email)}</div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button id="btn-sync-now" class="px-3 py-1.5 rounded-xl grad-btn text-xs font-semibold">Sync Now</button>
+                    <button id="btn-pull-now" class="px-3 py-1.5 rounded-xl border border-indigo-400/40 text-xs font-medium">Pull Latest</button>
+                    <button id="btn-signout" class="px-3 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10 text-xs font-medium">Sign Out</button>
+                  </div>
+                </div>
+              ` : `
+                <div class="space-y-3">
+                  <div class="flex flex-wrap gap-2">
+                    <button id="tab-signin" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${cloudAuthMode === 'signin' ? 'grad-pill-active' : 'bg-indigo-500/10'}">Sign In</button>
+                    <button id="tab-signup" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${cloudAuthMode === 'signup' ? 'grad-pill-active' : 'bg-indigo-500/10'}">Create Account</button>
+                    <button id="tab-forgot" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${cloudAuthMode === 'forgot' ? 'grad-pill-active' : 'bg-indigo-500/10'}">Forgot Password</button>
+                  </div>
+                  ${cloudAuthMode === 'forgot' ? `
+                    <form id="forgot-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input name="email" type="email" required placeholder="Your email address" class="sm:col-span-2 rounded-xl border border-indigo-400/30 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                      <button type="submit" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold">Send Reset Link</button>
+                    </form>
+                  ` : `
+                    <form id="auth-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input name="email" type="email" required placeholder="Email address" class="rounded-xl border border-indigo-400/30 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                      <input name="password" type="password" required minlength="6" placeholder="Password (6+ chars)" class="rounded-xl border border-indigo-400/30 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+                      <button type="submit" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold">${cloudAuthMode === 'signin' ? 'Sign In' : 'Create Free Account'}</button>
+                    </form>
+                  `}
+                </div>
+              `}
+            </div>
+
+            <div class="card p-5 space-y-3">
+              <div class="text-sm font-semibold">Local Backup (.JSON)</div>
+              <div class="flex flex-wrap gap-2.5">
+                <button id="btn-export-json" class="px-4 py-2 rounded-xl grad-btn text-xs font-semibold">Download Backup</button>
+                <label class="px-4 py-2 rounded-xl border border-indigo-400/40 text-xs font-medium cursor-pointer">
+                  Restore Backup
+                  <input id="inp-import-json" type="file" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. EVENT BINDING & RENDER LOOP
+    // =========================================================================
+    function applyTheme() {
+      const root = document.documentElement;
+      root.setAttribute('data-palette', state.settings.palette || 'aurora');
+      const btn = document.getElementById('theme-btn');
+      if (state.settings.theme === 'light') {
+        root.classList.remove('dark');
+        if (btn) btn.innerHTML = '<i data-lucide="moon" class="h-4 w-4"></i>';
+      } else {
+        root.classList.add('dark');
+        if (btn) btn.innerHTML = '<i data-lucide="sun" class="h-4 w-4"></i>';
+      }
+      const mSel = document.getElementById('header-model-sel');
+      if (mSel) mSel.value = state.settings.aiModel || 'gpt-4o-mini';
+    }
+
+    function bindEvents() {
+      // Sidebar subject & view buttons
+      document.querySelectorAll('[data-toggle-add-subj]').forEach(b => b.addEventListener('click', () => { showAddSubjInline = !showAddSubjInline; render(); }));
+      document.querySelectorAll('[data-add-subj-form]').forEach(f => f.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = String(new FormData(f).get('name') || '').trim();
+        if (!name) return;
+        const ns = { id: uid(), name, color: SUBJECT_COLORS[state.subjects.length % SUBJECT_COLORS.length], chapters: [] };
+        state.activeChapterId = '';
+        state.subjects.push(ns);
+        state.activeSubjectId = ns.id;
+        showAddSubjInline = false;
+        currentView = 'tutor';
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        saveState(); render();
+      }));
+
+      document.querySelectorAll('[data-pick-subj]').forEach(b => b.addEventListener('click', () => {
+        state.activeSubjectId = b.dataset.pickSubj;
+        state.activeChapterId = '';
+        currentView = 'tutor';
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        saveState(); render(); scrollChatBottom();
+      }));
+
+      document.querySelectorAll('[data-del-subj]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.delSubj;
+        state.subjects = state.subjects.filter(s => s.id !== id);
+        if (state.activeSubjectId === id && state.subjects[0]) state.activeSubjectId = state.subjects[0].id;
+        saveState(); render();
+      }));
+
+      // Chapter CRUD & switching
+      document.querySelectorAll('[data-toggle-add-chap]').forEach(b => b.addEventListener('click', () => { showAddChapInline = !showAddChapInline; render(); }));
+      document.querySelectorAll('[data-add-chap-form]').forEach(f => f.addEventListener('submit', e => {
+        e.preventDefault();
+        const title = String(new FormData(f).get('title') || '').trim();
+        const subj = getActiveSubject();
+        if (!title || !subj) return;
+        const nc = { id: uid(), title };
+        subj.chapters.push(nc);
+        state.activeChapterId = nc.id;
+        showAddChapInline = false;
+        currentView = 'tutor';
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        saveState(); toast(`Added chapter "${title}"!`, 'emerald'); render();
+      }));
+
+      document.querySelectorAll('[data-pick-chap]').forEach(b => b.addEventListener('click', () => {
+        state.activeChapterId = b.dataset.pickChap;
+        currentView = 'tutor';
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        saveState(); render(); scrollChatBottom();
+      }));
+
+      document.querySelectorAll('[data-del-chap]').forEach(b => b.addEventListener('click', () => {
+        const cid = b.dataset.delChap;
+        const subj = getActiveSubject();
+        if (!subj) return;
+        subj.chapters = (subj.chapters || []).filter(c => c.id !== cid);
+        if (state.activeChapterId === cid) state.activeChapterId = '';
+        saveState(); render();
+      }));
+
+      // Exam Prep & PYQ Lab bindings
+      document.getElementById('ep-subject-sel')?.addEventListener('change', e => {
+        state.activeSubjectId = e.target.value;
+        state.activeChapterId = '';
+        state.examPrep = { selectedChapters: [], analysisResult: '', generatedOutput: '', activeQuiz: null, quizAnswers: {}, quizResult: null };
+        saveState(); render();
+      });
+
+      document.getElementById('ep-quick-chap-form')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const title = String(new FormData(e.target).get('title') || '').trim();
+        const subj = getActiveSubject();
+        if (!title || !subj) return;
+        const nc = { id: uid(), title };
+        subj.chapters.push(nc);
+        if (!state.examPrep) state.examPrep = { selectedChapters: [] };
+        state.examPrep.selectedChapters.push(nc.id);
+        saveState(); toast(`Added & selected "${title}"`, 'emerald'); render();
+      });
+
+      document.querySelectorAll('[data-ep-toggle-ch]').forEach(b => b.addEventListener('click', () => {
+        const cid = b.dataset.epToggleCh;
+        const list = state.examPrep.selectedChapters || [];
+        state.examPrep.selectedChapters = list.includes(cid) ? list.filter(x => x !== cid) : [...list, cid];
+        saveState(); render();
+      }));
+
+      document.getElementById('ep-select-all-ch')?.addEventListener('click', () => {
+        state.examPrep.selectedChapters = (getActiveSubject()?.chapters || []).map(c => c.id);
+        saveState(); render();
+      });
+      document.getElementById('ep-clear-ch')?.addEventListener('click', () => {
+        state.examPrep.selectedChapters = [];
+        saveState(); render();
+      });
+
+      document.getElementById('ep-pyq-file')?.addEventListener('change', async e => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const res = await readUploadedFileSmart(f, msg => { pyqUploadMsg = msg; render(); });
+        pyqUploadMsg = '';
+        if (!res.ok) { toast(res.error, 'rose'); render(); return; }
+        if (!state.pyqs) state.pyqs = [];
+        state.pyqs.unshift({ id: uid(), subjectId: state.activeSubjectId, name: res.name, text: res.text, createdAt: new Date().toLocaleDateString() });
+        saveState(); toast(`Uploaded PYQ "${res.name}" cleanly!`, 'emerald'); render();
+      });
+
+      document.querySelectorAll('[data-del-pyq]').forEach(b => b.addEventListener('click', () => {
+        state.pyqs = (state.pyqs || []).filter(p => p.id !== b.dataset.delPyq);
+        saveState(); render();
+      }));
+
+      function getSelectedExamScope() {
+        const subj = getActiveSubject();
+        const selIds = state.examPrep?.selectedChapters || [];
+        const selNames = (subj.chapters || []).filter(c => selIds.includes(c.id)).map(c => c.title);
+        const notes = getSubjectMaterials(subj.id).filter(m => !selIds.length || !m.chapterId || selIds.includes(m.chapterId)).map(m => `[${m.name}]:\n${m.text}`).join('\n\n').slice(0, 6000);
+        const pyqText = (state.pyqs || []).filter(p => p.subjectId === subj.id).map(p => `[PYQ: ${p.name}]:\n${p.text}`).join('\n\n').slice(0, 6000);
+        return { subj, selNames, notes, pyqText };
+      }
+
+      document.getElementById('ep-analyze-pyq-btn')?.addEventListener('click', async () => {
+        const { subj, selNames, pyqText } = getSelectedExamScope();
+        if (!pyqText) { toast('Upload at least one PYQ paper first.', 'amber'); return; }
+        examPrepBusy = true; render();
+        const res = await callTutorAI(
+          `You are an expert Exam PYQ Analyst for "${subj.name}".
+${selNames.length ? 'Focus especially on these selected chapters: ' + selNames.join(', ') : ''}
+Analyze ONLY the actual uploaded Previous Year Question Papers below (never invent fake statistics):
+### 1. Repeated / Recurring Questions
+### 2. High-Weightage Chapters & Topics (based on evidence)
+### 3. Question Patterns & Marks Style
+### 4. Top Priority Study Order
+
+UPLOADED PYQ PAPERS:
+${pyqText}`
+        );
+        examPrepBusy = false;
+        if (res.ok) { state.examPrep.analysisResult = res.text; saveState(); toast('PYQ analysis complete!', 'emerald'); }
+        else toast(res.error, 'rose');
+        render();
+      });
+
+      document.getElementById('ep-gen-cheatsheet')?.addEventListener('click', async () => {
+        const { subj, selNames, notes, pyqText } = getSelectedExamScope();
+        examPrepBusy = true; render();
+        const res = await callTutorAI(
+          `Create a crisp, high-yield Exam Crash-Course Cheat Sheet for "${subj.name}" covering ${selNames.length ? 'ONLY these chapters: ' + selNames.join(', ') : 'the core syllabus'}.
+Include: ### Must-Know Definitions, ### Key Formulas, ### Core Concepts in Simple Points, and ### Common Exam Traps.
+${notes ? '\nUPLOADED NOTES:\n' + notes : ''}${pyqText ? '\nPYQ REFERENCE:\n' + pyqText.slice(0, 2500) : ''}`
+        );
+        examPrepBusy = false;
+        if (res.ok) { state.examPrep.generatedOutput = res.text; saveState(); toast('Cheat sheet ready!', 'emerald'); }
+        else toast(res.error, 'rose');
+        render();
+      });
+
+      document.getElementById('ep-gen-likely')?.addEventListener('click', async () => {
+        const { subj, selNames, notes, pyqText } = getSelectedExamScope();
+        examPrepBusy = true; render();
+        const res = await callTutorAI(
+          `Generate an Exam Important Questions List for "${subj.name}" covering ${selNames.length ? 'these chapters: ' + selNames.join(', ') : 'the full subject'}.
+Clearly separate:
+### Verified Recurring Questions (from uploaded PYQs)
+### High-Probability Practice Questions (with brief key-point answer hints)
+${pyqText ? '\nUPLOADED PYQs:\n' + pyqText : '(No PYQs uploaded yet — focus on high-probability questions from syllabus/notes)'}${notes ? '\nUPLOADED NOTES:\n' + notes.slice(0, 3500) : ''}`
+        );
+        examPrepBusy = false;
+        if (res.ok) { state.examPrep.generatedOutput = res.text; saveState(); toast('Important questions ready!', 'emerald'); }
+        else toast(res.error, 'rose');
+        render();
+      });
+
+      document.getElementById('ep-gen-mock')?.addEventListener('click', async () => {
+        const { subj, selNames, notes, pyqText } = getSelectedExamScope();
+        examPrepBusy = true; render();
+        const res = await callTutorAI(
+          `Generate a 6-question multiple-choice practice exam for "${subj.name}" covering ${selNames.length ? 'ONLY these chapters: ' + selNames.join(', ') : 'the subject'}.
+Return ONLY a valid JSON array with exact format:
+[{"question":"...","options":["A","B","C","D"],"answer":"exact matching option text","explanation":"1-sentence clear explanation"}]
+${notes ? '\nNOTES:\n' + notes.slice(0, 4000) : ''}${pyqText ? '\nPYQs:\n' + pyqText.slice(0, 2000) : ''}`
+        );
+        examPrepBusy = false;
+        if (res.ok) {
+          const jm = res.text.match(/\[[\s\S]*\]/);
+          if (jm) {
+            try {
+              const qs = JSON.parse(jm[0]);
+              if (Array.isArray(qs) && qs.length) {
+                state.examPrep.activeQuiz = qs.slice(0, 8);
+                state.examPrep.quizAnswers = {};
+                state.examPrep.quizResult = null;
+                saveState(); toast('Practice mock test ready!', 'emerald'); render(); return;
+              }
+            } catch {}
+          }
+        }
+        toast('Could not generate mock test right now. Try again!', 'amber');
+        render();
+      });
+
+      document.getElementById('ep-quiz-form')?.addEventListener('change', e => {
+        if (e.target.name?.startsWith('epq_')) {
+          const idx = Number(e.target.name.slice(4));
+          state.examPrep.quizAnswers[idx] = e.target.value;
+        }
+      });
+
+      document.getElementById('ep-quiz-form')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const qs = state.examPrep.activeQuiz || [];
+        let score = 0;
+        const rows = qs.map((q, idx) => {
+          const ua = String(state.examPrep.quizAnswers?.[idx] || '');
+          const ok = ua.trim().toLowerCase() === String(q.answer || '').trim().toLowerCase();
+          if (ok) score++;
+          return { ok };
+        });
+        const pct = Math.round((score / Math.max(qs.length, 1)) * 100);
+        state.examPrep.quizResult = { score, total: qs.length, pct, rows };
+        if (pct >= 70 && typeof window.confetti === 'function') {
+          try { window.confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 } }); } catch {}
+        }
+        saveState(); render();
+      });
+
+      document.getElementById('ep-clear-quiz')?.addEventListener('click', () => {
+        state.examPrep.activeQuiz = null;
+        state.examPrep.quizResult = null;
+        saveState(); render();
+      });
+
+      document.querySelectorAll('[data-view-switch]').forEach(b => b.addEventListener('click', () => {
+        currentView = b.dataset.viewSwitch;
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        render();
+      }));
+
+      document.querySelectorAll('[data-quick-teach]').forEach(b => b.addEventListener('click', () => {
+        const m = state.materials.find(x => x.id === b.dataset.quickTeach);
+        if (!m) return;
+        currentView = 'tutor';
+        document.getElementById('mobile-drawer')?.classList.add('hidden');
+        render();
+        sendTutorMessage(`Teach me everything important in "${m.name}" in super simple language with examples.`);
+      }));
+
+      // Tutor view bindings
+      document.querySelectorAll('[data-starter]').forEach(b => b.addEventListener('click', () => sendTutorMessage(b.dataset.starter)));
+      document.getElementById('hero-upload-trigger')?.addEventListener('click', () => document.getElementById('chat-file-input')?.click());
+      document.querySelectorAll('[data-teach-mode]').forEach(b => b.addEventListener('click', () => { teachMode = b.dataset.teachMode; render(); }));
+      document.getElementById('clear-pending-btn')?.addEventListener('click', () => { pendingUpload = null; uploadStatusMsg = ''; render(); });
+
+      const chatFileInp = document.getElementById('chat-file-input');
+      if (chatFileInp) {
+        chatFileInp.addEventListener('change', async () => {
+          const f = chatFileInp.files?.[0];
+          if (!f) return;
+          const setSt = (msg) => { uploadStatusMsg = msg; render(); };
+          const res = await readUploadedFileSmart(f, setSt);
+          if (!res.ok) {
+            uploadStatusMsg = '';
+            toast(res.error, 'rose');
+            render();
+            return;
+          }
+          pendingUpload = res;
+          uploadStatusMsg = `Ready: ${res.name} (${res.text.split(/\s+/).length} words read cleanly) — type a question or tap Send!`;
+          toast(`Read "${res.name}" cleanly! Tap Send to start learning.`, 'emerald');
+          render();
+        });
+      }
+
+      const chatInput = document.getElementById('chat-input');
+      if (chatInput) {
+        chatInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('chat-form')?.requestSubmit();
+          }
+        });
+      }
+
+      const chatForm = document.getElementById('chat-form');
+      if (chatForm) {
+        chatForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const txt = document.getElementById('chat-input')?.value || '';
+          if (!txt.trim() && !pendingUpload) return;
+          if (document.getElementById('chat-input')) document.getElementById('chat-input').value = '';
+          sendTutorMessage(txt);
+        });
+      }
+
+      // Materials view bindings
+      const matFileInp = document.getElementById('mat-file-input');
+      if (matFileInp) {
+        matFileInp.addEventListener('change', async () => {
+          const f = matFileInp.files?.[0];
+          if (!f) return;
+          const setSt = (msg) => { uploadStatusMsg = msg; render(); };
+          const res = await readUploadedFileSmart(f, setSt);
+          uploadStatusMsg = '';
+          if (!res.ok) { toast(res.error, 'rose'); render(); return; }
+          state.materials.unshift({
+            id: uid(), subjectId: state.activeSubjectId, name: res.name, type: res.type,
+            text: res.text, previewImg: res.imageDataUrl, createdAt: new Date().toLocaleDateString()
+          });
+          saveState();
+          toast(`Saved "${res.name}"! Tap "Teach Me This" to learn it.`, 'emerald');
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-del-mat]').forEach(b => b.addEventListener('click', () => {
+        state.materials = state.materials.filter(m => m.id !== b.dataset.delMat);
+        saveState(); render();
+      }));
+
+      document.querySelectorAll('[data-make-cards]').forEach(b => b.addEventListener('click', async () => {
+        const m = state.materials.find(x => x.id === b.dataset.makeCards);
+        if (!m) return;
+        toast('AI is generating easy flashcards from your notes...', 'indigo');
+        const ai = await callTutorAI(
+          `Create 6 clear, exam-focused flashcards from these notes. Return ONLY a valid JSON array: [{"front":"Question/Term","back":"Clear simple answer"}].\n\nNOTES:\n${m.text.slice(0, 6000)}`
+        );
+        if (ai.ok) {
+          const jm = ai.text.match(/\[[\s\S]*\]/);
+          if (jm) {
+            try {
+              const arr = JSON.parse(jm[0]);
+              arr.slice(0, 10).forEach(c => {
+                if (c.front && c.back) state.flashcards.push({ id: uid(), subjectId: m.subjectId, front: c.front, back: c.back });
+              });
+              saveState();
+              currentView = 'flashcards'; cardIdx = 0; cardFlipped = false;
+              toast(`Created ${arr.length} flashcards!`, 'emerald');
+              render();
+              return;
+            } catch {}
+          }
+        }
+        toast('Could not generate cards right now. Try again in a moment.', 'amber');
+      }));
+
+      // Flashcards view bindings
+      const aiCardsBtn = document.getElementById('ai-gen-cards-btn');
+      if (aiCardsBtn) {
+        aiCardsBtn.addEventListener('click', async () => {
+          const subj = getActiveSubject();
+          const ctx = getSubjectMaterials(subj.id).map(m => m.text).join('\n\n').slice(0, 6000);
+          toast('AI is creating flashcards...', 'indigo');
+          const ai = await callTutorAI(
+            `Create 6 high-yield study flashcards for "${subj.name}"${ctx ? ' based on these notes:\n' + ctx : ''}. Return ONLY a JSON array: [{"front":"Question","back":"Simple clear answer"}].`
+          );
+          if (ai.ok) {
+            const jm = ai.text.match(/\[[\s\S]*\]/);
+            if (jm) {
+              try {
+                const arr = JSON.parse(jm[0]);
+                arr.slice(0, 10).forEach(c => {
+                  if (c.front && c.back) state.flashcards.push({ id: uid(), subjectId: subj.id, front: c.front, back: c.back });
+                });
+                saveState(); cardIdx = 0; cardFlipped = false;
+                toast(`Added ${arr.length} AI flashcards!`, 'emerald');
+                render(); return;
+              } catch {}
+            }
+          }
+          toast('AI could not generate cards right now. Check connection.', 'amber');
+        });
+      }
+
+      const flipArea = document.getElementById('fc-flip-area');
+      const flipBtn = document.getElementById('fc-flip');
+      if (flipArea) flipArea.addEventListener('click', () => { cardFlipped = !cardFlipped; render(); });
+      if (flipBtn) flipBtn.addEventListener('click', () => { cardFlipped = !cardFlipped; render(); });
+      const cardsLen = state.flashcards.filter(c => c.subjectId === state.activeSubjectId).length;
+      document.getElementById('fc-prev')?.addEventListener('click', () => { cardIdx = (cardIdx - 1 + Math.max(1, cardsLen)) % Math.max(1, cardsLen); cardFlipped = false; render(); });
+      document.getElementById('fc-next')?.addEventListener('click', () => { cardIdx = (cardIdx + 1) % Math.max(1, cardsLen); cardFlipped = false; render(); });
+      document.querySelectorAll('[data-del-fc]').forEach(b => b.addEventListener('click', () => {
+        state.flashcards = state.flashcards.filter(c => c.id !== b.dataset.delFc);
+        cardIdx = 0; cardFlipped = false; saveState(); render();
+      }));
+      document.getElementById('add-fc-form')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        state.flashcards.push({ id: uid(), subjectId: state.activeSubjectId, front: String(fd.get('front')).trim(), back: String(fd.get('back')).trim() });
+        saveState(); toast('Flashcard added!', 'emerald'); render();
+      });
+
+      // Settings / Cloud Auth bindings
+      document.getElementById('tab-signin')?.addEventListener('click', () => { cloudAuthMode = 'signin'; render(); });
+      document.getElementById('tab-signup')?.addEventListener('click', () => { cloudAuthMode = 'signup'; render(); });
+      document.getElementById('tab-forgot')?.addEventListener('click', () => { cloudAuthMode = 'forgot'; render(); });
+
+      document.getElementById('auth-form')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!cloudClient) await initCloud();
+        const fd = new FormData(e.target);
+        const email = String(fd.get('email')).trim(), password = String(fd.get('password'));
+        try {
+          if (cloudAuthMode === 'signup') {
+            const { data, error } = await cloudClient.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data.session) { cloudUser = data.user; updateSyncLabels(); await pushToCloud(true); toast('Account created & synced!', 'emerald'); }
+            else toast('Account created! Check email to confirm.', 'indigo');
+          } else {
+            const { data, error } = await cloudClient.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            cloudUser = data.user; updateSyncLabels(); await pullFromCloud(false);
+          }
+        } catch (err) { toast('Auth error: ' + (err.message || 'Check credentials'), 'rose'); }
+        render();
+      });
+
+      document.getElementById('forgot-form')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!cloudClient) await initCloud();
+        const email = String(new FormData(e.target).get('email')).trim();
+        try {
+          const { error } = await cloudClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+          if (error) throw error;
+          toast('Password reset link sent! Check your email.', 'emerald');
+          cloudAuthMode = 'signin'; render();
+        } catch (err) { toast('Reset error: ' + err.message, 'rose'); }
+      });
+
+      document.getElementById('newpass-form')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const newPassword = String(new FormData(e.target).get('newPassword'));
+        try {
+          const { error } = await cloudClient.auth.updateUser({ password: newPassword });
+          if (error) throw error;
+          passwordRecoveryMode = false; toast('Password updated!', 'emerald'); await pullFromCloud(true); render();
+        } catch (err) { toast('Update error: ' + err.message, 'rose'); }
+      });
+
+      document.getElementById('btn-sync-now')?.addEventListener('click', () => pushToCloud(false));
+      document.getElementById('btn-pull-now')?.addEventListener('click', () => pullFromCloud(false));
+      document.getElementById('btn-signout')?.addEventListener('click', async () => {
+        if (cloudClient) await cloudClient.auth.signOut().catch(() => {});
+        cloudUser = null; cloudSyncStatus = 'Signed Out'; updateSyncLabels(); toast('Signed out.', 'indigo'); render();
+      });
+
+      document.getElementById('btn-export-json')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `exampilot-tutor-backup.json`;
+        a.click();
+        toast('Backup downloaded!', 'emerald');
+      });
+
+      document.getElementById('inp-import-json')?.addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try { state = { ...defaultState(), ...JSON.parse(r.result) }; saveState(); toast('Backup restored!', 'emerald'); render(); }
+          catch { toast('Invalid JSON file.', 'rose'); }
+        };
+        r.readAsText(f);
+      });
+    }
+
+    function render() {
+      applyTheme();
+      const sbHtml = renderSidebarContent();
+      const deskSb = document.getElementById('sidebar-body-desktop');
+      const mobSb = document.getElementById('sidebar-body-mobile');
+      if (deskSb) deskSb.innerHTML = sbHtml;
+      if (mobSb) mobSb.innerHTML = sbHtml;
+
+      const main = document.getElementById('main-area');
+      if (currentView === 'exam_prep') main.innerHTML = renderExamPrepView();
+      else if (currentView === 'materials') main.innerHTML = renderMaterialsView();
+      else if (currentView === 'flashcards') main.innerHTML = renderFlashcardsView();
+      else if (currentView === 'settings') main.innerHTML = renderSettingsView();
+      else main.innerHTML = renderTutorView();
+
+      bindEvents();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // Shell controls
+    document.getElementById('open-drawer-btn')?.addEventListener('click', () => document.getElementById('mobile-drawer')?.classList.remove('hidden'));
+    document.getElementById('close-drawer-btn')?.addEventListener('click', () => document.getElementById('mobile-drawer')?.classList.add('hidden'));
+    document.getElementById('drawer-backdrop')?.addEventListener('click', () => document.getElementById('mobile-drawer')?.classList.add('hidden'));
+    document.getElementById('header-sync-btn')?.addEventListener('click', () => { currentView = 'settings'; render(); });
+    document.getElementById('new-chat-desktop-btn')?.addEventListener('click', () => {
+      state.chats[getChatKey(state.activeSubjectId, state.activeChapterId)] = [];
+      currentView = 'tutor'; saveState(); toast('Started a fresh tutor session!', 'indigo'); render();
+    });
+    document.getElementById('header-model-sel')?.addEventListener('change', e => {
+      state.settings.aiModel = e.target.value;
+      saveState(); toast('Switched AI tutor model!', 'indigo');
+    });
+    document.getElementById('theme-btn')?.addEventListener('click', () => {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      saveState(); render();
+    });
+    document.getElementById('palette-btn')?.addEventListener('click', () => {
+      const order = ['aurora', 'ocean', 'sunset'];
+      const next = order[(order.indexOf(state.settings.palette || 'aurora') + 1) % order.length];
+      state.settings.palette = next;
+      saveState(); toast('Theme: ' + next.charAt(0).toUpperCase() + next.slice(1), 'indigo'); render();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => { render(); initCloud(); });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
