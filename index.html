@@ -14,6 +14,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://js.puter.com/v2/"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
@@ -31,38 +33,109 @@
   </script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    :root {
+      --ep-accent-1: #6366f1;
+      --ep-accent-2: #a855f7;
+      --ep-accent-3: #06b6d4;
+      --ep-bg-light: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 45%, #ecfeff 100%);
+      --ep-bg-dark: radial-gradient(ellipse 85% 60% at 15% -10%, rgba(99,102,241,0.28), transparent 55%),
+                    radial-gradient(ellipse 75% 55% at 88% 10%, rgba(168,85,247,0.22), transparent 55%),
+                    radial-gradient(ellipse 65% 50% at 50% 100%, rgba(6,182,212,0.16), transparent 60%),
+                    #0b1026;
+    }
+    html[data-palette="ocean"] {
+      --ep-accent-1: #0284c7;
+      --ep-accent-2: #14b8a6;
+      --ep-accent-3: #6366f1;
+      --ep-bg-light: linear-gradient(135deg, #ecfeff 0%, #e0f2fe 50%, #f0fdfa 100%);
+      --ep-bg-dark: radial-gradient(ellipse 85% 60% at 15% -10%, rgba(14,165,233,0.28), transparent 55%),
+                    radial-gradient(ellipse 75% 55% at 85% 15%, rgba(20,184,166,0.22), transparent 55%),
+                    #071726;
+    }
+    html[data-palette="sunset"] {
+      --ep-accent-1: #f43f5e;
+      --ep-accent-2: #f97316;
+      --ep-accent-3: #a855f7;
+      --ep-bg-light: linear-gradient(135deg, #fff1f2 0%, #fff7ed 50%, #faf5ff 100%);
+      --ep-bg-dark: radial-gradient(ellipse 85% 60% at 15% -10%, rgba(244,63,94,0.26), transparent 55%),
+                    radial-gradient(ellipse 75% 55% at 85% 15%, rgba(249,115,22,0.20), transparent 55%),
+                    #1a0f1e;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--ep-bg-light) !important;
+      background-attachment: fixed !important;
+    }
+    .dark body {
+      background: var(--ep-bg-dark) !important;
+      background-attachment: fixed !important;
+    }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(113,113,122,0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(129,140,248,0.4); border-radius: 999px; }
     .card {
-      border-radius: 0.875rem;
-      border: 1px solid rgba(228,228,231,0.9);
-      background: #ffffff;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      border-radius: 1rem;
+      border: 1px solid rgba(165,180,252,0.38);
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 28px -12px rgba(79,70,229,0.14);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     .dark .card {
-      border-color: rgba(39,39,42,0.95);
-      background: rgba(24,24,27,0.85);
+      border-color: rgba(129,140,248,0.22);
+      background: rgba(19, 25, 54, 0.72);
+      box-shadow: 0 10px 30px -12px rgba(0,0,0,0.45);
+    }
+    .card:hover {
+      border-color: rgba(129,140,248,0.52);
+      box-shadow: 0 12px 32px -12px rgba(99,102,241,0.26);
+    }
+    .ep-sidebar {
+      background: rgba(255,255,255,0.75) !important;
+      backdrop-filter: blur(16px);
+      border-color: rgba(165,180,252,0.35) !important;
+    }
+    .dark .ep-sidebar {
+      background: rgba(13, 18, 42, 0.82) !important;
+      border-color: rgba(129,140,248,0.18) !important;
+    }
+    .ep-header {
+      background: rgba(255,255,255,0.72) !important;
+      border-color: rgba(165,180,252,0.35) !important;
+    }
+    .dark .ep-header {
+      background: rgba(13, 18, 42, 0.76) !important;
+      border-color: rgba(129,140,248,0.18) !important;
     }
     .nav-btn.active {
-      background: rgba(99,102,241,0.12);
-      color: #4f46e5;
+      background: linear-gradient(90deg, var(--ep-accent-1), var(--ep-accent-2));
+      color: #ffffff !important;
+      box-shadow: 0 4px 14px -4px rgba(99,102,241,0.55);
     }
-    .dark .nav-btn.active {
-      background: rgba(99,102,241,0.18);
-      color: #a5b4fc;
+    .ep-hero {
+      background: linear-gradient(135deg, var(--ep-accent-1) 0%, var(--ep-accent-2) 55%, var(--ep-accent-3) 100%) !important;
+      color: #ffffff !important;
+      border: none !important;
+      box-shadow: 0 14px 36px -12px rgba(99,102,241,0.5) !important;
     }
-    .fade-in { animation: fadeIn 0.18s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    button {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulseRing { 0%, 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0.5); } 50% { box-shadow: 0 0 0 6px rgba(99,102,241,0); } }
+    .focus-running { animation: pulseRing 2s infinite; }
+    .flip-stage { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
+    .flip-stage:hover { transform: translateY(-2px); border-color: rgba(129,140,248,0.6); box-shadow: 0 12px 30px -12px rgba(99,102,241,0.35); }
   </style>
 </head>
 <body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased min-h-screen">
   <div id="app" class="min-h-screen flex flex-col lg:flex-row">
     <!-- Desktop Sidebar -->
-    <aside class="hidden lg:flex lg:flex-col w-60 shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/95 sticky top-0 h-screen">
+    <aside class="ep-sidebar hidden lg:flex lg:flex-col w-60 shrink-0 border-r sticky top-0 h-screen">
       <div class="h-14 px-5 flex items-center gap-2.5 border-b border-zinc-200 dark:border-zinc-800">
-        <div class="h-7 w-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-sm">EP</div>
+        <div class="h-7 w-7 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-400 text-white font-bold text-xs flex items-center justify-center shadow-md">EP</div>
         <div>
           <div class="font-semibold text-sm tracking-tight leading-none">ExamPilot</div>
           <div class="text-[11px] text-zinc-500 mt-0.5">₹0 Personal Study OS</div>
@@ -95,7 +168,7 @@
 
     <!-- Main Column -->
     <div class="flex-1 flex flex-col min-w-0">
-      <header class="h-14 px-4 lg:px-8 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-3">
+      <header class="ep-header h-14 px-4 lg:px-8 border-b backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <button id="open-drawer-btn" class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Open menu">
             <i data-lucide="menu" class="h-5 w-5"></i>
@@ -103,10 +176,18 @@
           <span id="page-title" class="text-sm font-semibold truncate">Dashboard</span>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <!-- Live Interactive Focus Timer -->
+          <div id="focus-timer-widget" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900/90 text-xs">
+            <span id="focus-dot" class="h-2 w-2 rounded-full bg-zinc-400"></span>
+            <span id="focus-clock" class="font-mono font-semibold tabular-nums">25:00</span>
+            <button id="focus-toggle-btn" class="px-1.5 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium" title="Start / Pause 25m Focus">Start</button>
+            <button id="focus-reset-btn" class="p-0.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" title="Reset Timer" aria-label="Reset focus timer"><i data-lucide="rotate-ccw" class="h-3 w-3"></i></button>
+          </div>
           <button id="account-pill-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-200 transition-colors"><i data-lucide="cloud" class="h-3.5 w-3.5 text-indigo-500"></i><span id="account-pill-label">Account &amp; Sync</span></button>
           <button id="sample-data-btn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors">
             <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Load Demo Subjects
           </button>
+          <button id="palette-cycle-btn" class="p-2 rounded-lg border border-indigo-300/40 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-500/15 via-purple-500/15 to-cyan-500/15 hover:from-indigo-500/25 hover:to-cyan-500/25 text-indigo-600 dark:text-indigo-300 transition-colors" title="Switch Color Theme (Aurora / Ocean / Sunset)" aria-label="Switch color theme"><i data-lucide="palette" class="h-4 w-4"></i></button>
           <button id="theme-toggle-btn" class="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-600 dark:text-zinc-300 transition-colors" aria-label="Toggle theme">
             <i data-lucide="sun" class="h-4 w-4"></i>
           </button>
@@ -187,7 +268,7 @@
 
     function defaultState() {
       return {
-        settings: { studentName: 'Student', dailyGoalHours: 4, theme: 'dark' },
+        settings: { studentName: 'Student', dailyGoalHours: 4, theme: 'dark', palette: 'aurora', aiModel: 'gpt-4o-mini' },
         subjects: [],
         exams: [],
         documents: [],
@@ -399,73 +480,190 @@
     }
 
     // =========================================================================
-    // 1C. FREE AI INTELLIGENCE ENGINE (Groq Free Llama 3.3 70B / OpenRouter ₹0)
-    //     & UNIVERSAL FILE PARSER (PDF, DOCX, PPTX, TXT, MD, CSV, Image OCR)
+    // 1C. INBUILT EXAM INTELLIGENCE ENGINE (100% Built-in, Zero API Keys, ₹0)
+    //     & UNIVERSAL FILE PARSER (PDF + Scanned Photo PDF OCR, PPTX, DOCX, Images)
     // =========================================================================
-    const AI_CFG_KEY = 'exampilot_ai_cfg_v1';
     let docParseStatus = '';
-    let aiBusy = false;
+    let aiGenerating = false;
 
-    function getAiConfig() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}');
-        return {
-          provider: saved.provider || 'groq',
-          apiKey: (saved.apiKey || '').trim(),
-          model: saved.model || (saved.provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile')
-        };
-      } catch {
-        return { provider: 'groq', apiKey: '', model: 'llama-3.3-70b-versatile' };
+    const AI_MODELS = [
+      { id: 'gpt-4o-mini', label: 'ChatGPT (GPT-4o Mini — Built-in ₹0)' },
+      { id: 'claude-3-5-sonnet', label: 'Claude (Anthropic — Built-in ₹0)' },
+      { id: 'google/gemini-2.5-flash', label: 'Gemini (Google — Built-in ₹0)' },
+      { id: 'offline', label: 'Instant Offline Engine' }
+    ];
+
+    async function callInbuiltFrontierAI(systemPrompt, userPrompt) {
+      const model = state.settings.aiModel || 'gpt-4o-mini';
+      if (model === 'offline' || !window.puter?.ai?.chat) {
+        return { ok: false, content: '', model: 'offline' };
       }
-    }
-
-    function saveAiConfig(provider, apiKey, model) {
       try {
-        localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider, apiKey: apiKey.trim(), model: model.trim() }));
-      } catch {}
-    }
-
-    async function callFreeAI(systemPrompt, userPrompt, { temperature = 0.3, maxTokens = 1400 } = {}) {
-      const cfg = getAiConfig();
-      if (!cfg.apiKey) return { ok: false, usedAi: false, content: '', reason: 'No free AI key configured' };
-
-      const endpoint =
-        cfg.provider === 'openrouter'
-          ? 'https://openrouter.ai/api/v1/chat/completions'
-          : 'https://api.groq.com/openai/v1/chat/completions';
-
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + cfg.apiKey
-      };
-      if (cfg.provider === 'openrouter') {
-        headers['HTTP-Referer'] = window.location.origin;
-        headers['X-Title'] = 'ExamPilot';
-      }
-
-      try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            model: cfg.model || (cfg.provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile'),
-            temperature,
-            max_tokens: maxTokens,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ]
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error?.message || ('HTTP ' + res.status));
+        const combined = `SYSTEM INSTRUCTIONS:\n${systemPrompt}\n\nUSER REQUEST:\n${userPrompt}`;
+        const resp = await window.puter.ai.chat(combined, { model });
+        let text = '';
+        if (typeof resp === 'string') text = resp;
+        else if (resp?.message?.content) {
+          text = Array.isArray(resp.message.content)
+            ? resp.message.content.map(c => c.text || '').join('\n')
+            : String(resp.message.content);
+        } else if (resp?.text) {
+          text = String(resp.text);
         }
-        const content = data?.choices?.[0]?.message?.content || '';
-        return { ok: Boolean(content), usedAi: true, model: cfg.model, content, reason: '' };
+        return text.trim() ? { ok: true, content: text.trim(), model } : { ok: false, content: '', model };
       } catch (err) {
-        return { ok: false, usedAi: false, content: '', reason: err.message || 'AI request failed' };
+        return { ok: false, content: '', model, reason: err?.message || 'AI unavailable' };
       }
+    }
+
+    function inbuiltSummarize(rawText, maxSentences = 3) {
+      const clean = String(rawText || '').replace(/\r\n/g, '\n').replace(/--- Page \d+ ---/g, ' ').trim();
+      const sents = clean
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map(s => s.replace(/^[#\-•*\d.)\s]+/, '').trim())
+        .filter(s => s.length >= 35 && s.length <= 280);
+      if (!sents.length) return '';
+      if (sents.length <= maxSentences) return sents.join(' ');
+
+      const freq = new Map();
+      sents.forEach(s => tokenize(s).forEach(t => freq.set(t, (freq.get(t) || 0) + 1)));
+
+      const scored = sents.map((s, idx) => {
+        const toks = tokenize(s);
+        const tfSum = toks.reduce((sum, t) => sum + (freq.get(t) || 0), 0);
+        const density = tfSum / Math.max(toks.length, 1);
+        const defBonus = /(is defined as|refers to|means|consists of|used to|formula|algorithm|principle|law)/i.test(s) ? 1.35 : 1.0;
+        const posBonus = idx < 4 ? 1.15 : 1.0;
+        return { s, idx, score: density * defBonus * posBonus };
+      });
+
+      return scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, maxSentences)
+        .sort((a, b) => a.idx - b.idx)
+        .map(x => x.s)
+        .join(' ');
+    }
+
+    function inbuiltEnrichDocument(doc) {
+      doc.aiSummary = inbuiltSummarize(doc.rawText, 3);
+      doc.analyzedByAi = true;
+      return true;
+    }
+
+    function inbuiltAnswerQuestion(question, subjectId, mode) {
+      const hits = searchNotes(question, subjectId);
+      const docs = state.documents.filter(d => !subjectId || d.subjectId === subjectId);
+      const sources = [...new Set(hits.map(h => h.fileName))];
+      const qToks = tokenize(question);
+
+      // Find directly relevant definitions & formulas
+      const matchedDefs = docs
+        .flatMap(d => (d.definitions || []).map(x => ({ ...x, src: d.name })))
+        .filter(d => {
+          const hay = (d.term + ' ' + d.definition).toLowerCase();
+          return qToks.some(t => hay.includes(t));
+        });
+
+      const matchedForms = docs
+        .flatMap(d => (d.formulas || []).map(f => ({ formula: f, src: d.name })))
+        .filter(f => qToks.some(t => f.formula.toLowerCase().includes(t)));
+
+      if (mode === 'formulas') {
+        const allForms = matchedForms.length ? matchedForms : docs.flatMap(d => (d.formulas || []).map(f => ({ formula: f, src: d.name })));
+        return {
+          reply: allForms.length
+            ? `### Key Formulas From Your Study Materials\n` + allForms.slice(0, 12).map(f => `• ${f.formula}  [${f.src}]`).join('\n')
+            : 'No formulas were detected in the uploaded materials for this subject yet.',
+          sources: [...new Set(allForms.map(f => f.src))]
+        };
+      }
+
+      if (mode === 'definitions') {
+        const allDefs = matchedDefs.length ? matchedDefs : docs.flatMap(d => (d.definitions || []).map(x => ({ ...x, src: d.name })));
+        return {
+          reply: allDefs.length
+            ? `### Key Definitions From Your Study Materials\n` + allDefs.slice(0, 12).map(d => `• ${d.term}: ${d.definition}  [${d.src}]`).join('\n')
+            : 'No formal definitions were extracted from this subject\'s notes yet.',
+          sources: [...new Set(allDefs.map(d => d.src))]
+        };
+      }
+
+      if (!hits.length && !matchedDefs.length && !matchedForms.length) {
+        return {
+          reply: `No matching passages were found in your uploaded study materials for "${question}".\n\nUpload your PDFs (including scanned photo PDFs), PowerPoint slides, Word docs, or note images in **Documents** so ExamPilot's inbuilt intelligence can extract and answer directly from your syllabus.`,
+          sources: []
+        };
+      }
+
+      const combinedText = hits.slice(0, 4).map(h => h.content).join('\n');
+      const keyTakeaway = inbuiltSummarize(combinedText, mode === 'last_minute' ? 4 : 3);
+
+      const parts = [];
+      if (keyTakeaway) {
+        parts.push(`### Direct Answer (Synthesized From Your Notes)\n${keyTakeaway}`);
+      }
+      if (matchedDefs.length) {
+        parts.push(`### Relevant Definitions\n` + matchedDefs.slice(0, 4).map(d => `• ${d.term}: ${d.definition} [${d.src}]`).join('\n'));
+      }
+      if (matchedForms.length) {
+        parts.push(`### Relevant Formulas\n` + matchedForms.slice(0, 4).map(f => `• ${f.formula} [${f.src}]`).join('\n'));
+      }
+      if (hits.length) {
+        parts.push(
+          `### Source Passages From Your Uploaded Files\n` +
+          hits.slice(0, 3).map((h, i) => `${i + 1}. [${h.fileName} — ${h.heading}]\n${h.content.slice(0, 380)}${h.content.length > 380 ? '...' : ''}`).join('\n\n')
+        );
+      }
+      parts.push(`### Exam Recall Check\nTry explaining "${question}" in 3 bullet points from memory, then test yourself in **Study Modes → Flashcards / Quiz**.`);
+
+      return { reply: parts.join('\n\n'), sources };
+    }
+
+    function inbuiltMultiExamStrategy() {
+      const exams = getAllUpcomingExams();
+      const dailyHrs = state.planConfig.dailyHours || 4;
+      const lines = ['### Inbuilt Multi-Exam Strategy & Priority Analysis'];
+
+      if (!state.subjects.length) {
+        return 'Add your subjects and upcoming exam dates in **Subjects** first so ExamPilot can compute your personalized multi-exam strategy.';
+      }
+
+      if (exams.length) {
+        lines.push('\n**1. Exam Timeline & Urgency**');
+        exams.slice(0, 6).forEach(ex => {
+          const dl = daysUntil(ex.date);
+          const sNames = (ex.subjectIds || []).map(id => state.subjects.find(s => s.id === id)?.name).filter(Boolean);
+          lines.push(`• ${ex.name} (${ex.date} — ${dl === 0 ? 'TODAY' : dl + ' days left'}, ${ex.priority} priority): covers ${sNames.join(', ') || 'all subjects'}.`);
+        });
+      }
+
+      // Detect subjects shared across multiple exams
+      const shared = state.subjects.map(s => {
+        const linked = (state.exams || []).filter(e => (e.subjectIds || []).includes(s.id));
+        return { subj: s, linked, prep: getSubjectPrep(s) };
+      });
+
+      const multiSubjs = shared.filter(x => x.linked.length >= 2);
+      if (multiSubjs.length) {
+        lines.push('\n**2. Shared Subjects Across Multiple Exams (High Leverage)**');
+        multiSubjs.forEach(x => {
+          lines.push(`• ${x.subj.name} appears in ${x.linked.length} exams (${x.linked.map(e => e.name).join(' + ')}) and is ${x.prep}% prepared. Mastering its core topics now pays off across every linked exam.`);
+        });
+      }
+
+      const weakest = [...shared].sort((a, b) => a.prep - b.prep || b.subj.difficulty - a.subj.difficulty).slice(0, 3);
+      lines.push('\n**3. Immediate Focus This Week**');
+      weakest.forEach(x => {
+        const pendingTopics = (x.subj.topics || []).filter(t => t.status !== 'completed' && t.status !== 'mastered').slice(0, 3).map(t => t.title);
+        lines.push(`• ${x.subj.name} (${x.prep}% prepared, Difficulty ${x.subj.difficulty}/5): ${pendingTopics.length ? 'Focus next on ' + pendingTopics.join(', ') : 'Upload notes or add chapter topics to break this down'}.`);
+      });
+
+      const revCount = state.subjects.flatMap(s => s.topics || []).filter(t => t.status === 'needs_revision' || (t.nextReviewDate && t.nextReviewDate <= todayISO(0))).length;
+      lines.push('\n**4. Daily Time Allocation (' + dailyHrs + 'h/day)**');
+      lines.push(`• Spend ~${(dailyHrs * 0.6).toFixed(1)}h on new/weak syllabus topics, ~${(dailyHrs * 0.22).toFixed(1)}h on spaced revision (${revCount} topic(s) currently due), and ~${(dailyHrs * 0.18).toFixed(1)}h solving PYQs & timed quizzes.`);
+
+      return lines.join('\n');
     }
 
     async function parseAnyUploadedFile(file, onProgress) {
@@ -480,24 +678,54 @@
         }
 
         if (ext === 'pdf') {
-          if (!window.pdfjsLib) return { ok: false, text: '', error: 'PDF library still loading. Check internet connection and try again.' };
+          if (!window.pdfjsLib) return { ok: false, text: '', error: 'PDF engine is still loading. Check connection and try again.' };
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           onProgress('Opening PDF...');
           const buf = await file.arrayBuffer();
           const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
           const pages = [];
+          let ocrPagesUsed = 0;
+          const maxOcrPages = 20;
+
           for (let i = 1; i <= pdf.numPages; i++) {
-            onProgress(`Extracting PDF page ${i} of ${pdf.numPages}...`);
+            onProgress(`Reading PDF page ${i} of ${pdf.numPages}...`);
             const page = await pdf.getPage(i);
             const tc = await page.getTextContent();
-            const line = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
-            if (line) pages.push(`--- Page ${i} ---\n${line}`);
+            let pageText = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+
+            // Automatic Photo/Scanned PDF OCR Fallback!
+            if (pageText.length < 25) {
+              if (window.Tesseract && ocrPagesUsed < maxOcrPages) {
+                ocrPagesUsed++;
+                onProgress(`Page ${i}/${pdf.numPages} is a photo/scan — rendering for OCR...`);
+                const viewport = page.getViewport({ scale: 1.75 });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                const ctx = canvas.getContext('2d');
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                const ocrRes = await window.Tesseract.recognize(canvas, 'eng', {
+                  logger: m => {
+                    if (m.status === 'recognizing text') {
+                      onProgress(`Scanning photo PDF page ${i}/${pdf.numPages} (${Math.round((m.progress || 0) * 100)}%)...`);
+                    }
+                  }
+                });
+                pageText = (ocrRes?.data?.text || '').replace(/\r\n/g, '\n').trim();
+              }
+            }
+
+            if (pageText) {
+              pages.push(`--- Page ${i} ---\n${pageText}`);
+            }
           }
+
           const full = pages.join('\n\n').trim();
-          if (full.length < 15) {
-            return { ok: false, text: '', error: 'This PDF appears to be scanned/image-only with no selectable text. Take a screenshot/image of the pages and upload as PNG/JPG to run OCR, or paste text manually.' };
+          if (full.length < 10) {
+            return { ok: false, text: '', error: 'Could not detect readable text even after photo-PDF OCR. Try a clearer scan or paste text manually.' };
           }
-          return { ok: true, text: full };
+          const extraNote = ocrPagesUsed > 0 ? ` (OCR scanned ${ocrPagesUsed} photo page${ocrPagesUsed > 1 ? 's' : ''}${pdf.numPages > maxOcrPages ? ', capped at first 20 photo pages' : ''})` : '';
+          return { ok: true, text: full, note: extraNote };
         }
 
         if (ext === 'docx') {
@@ -535,7 +763,7 @@
           onProgress('Running OCR on image (takes ~5–15 seconds)...');
           const result = await window.Tesseract.recognize(file, 'eng', {
             logger: m => {
-              if (m.status === 'recognizing text') onProgress(`Running OCR (${Math.round((m.progress || 0) * 100)}%)...`);
+              if (m.status === 'recognizing text') onProgress(`Scanning image text (${Math.round((m.progress || 0) * 100)}%)...`);
             }
           });
           const text = (result?.data?.text || '').trim();
@@ -546,40 +774,9 @@
           return { ok: false, text: '', error: `Legacy .${ext} format is binary. Save it as .${ext}x or .pdf in Word/PowerPoint/Google Docs and upload again.` };
         }
 
-        return { ok: false, text: '', error: `Unsupported file type ".${ext}". Supported: PDF, DOCX, PPTX, TXT, MD, CSV, PNG, JPG, WEBP.` };
+        return { ok: false, text: '', error: `Unsupported file type ".${ext}". Supported: PDF (including scanned photo PDFs), DOCX, PPTX, TXT, MD, CSV, PNG, JPG, WEBP.` };
       } catch (err) {
         return { ok: false, text: '', error: 'Failed to read file: ' + (err.message || 'Unknown error') };
-      }
-    }
-
-    async function enrichDocumentWithAI(doc) {
-      const cfg = getAiConfig();
-      if (!cfg.apiKey || !doc.rawText) return false;
-      const sample = doc.rawText.slice(0, 7000);
-      const sys = `You are ExamPilot AI Document Analyzer. Extract structured study data from the student's uploaded material.
-Return ONLY valid JSON with this exact shape:
-{
-  "summary": "2-3 sentence concise overview",
-  "chapters": ["Chapter/Topic 1", "Chapter/Topic 2"],
-  "definitions": [{"term": "Term", "definition": "Clear definition from text"}],
-  "formulas": ["Formula = expression"],
-  "concepts": [{"concept": "Concept name", "mentions": 3}]
-}`;
-      const res = await callFreeAI(sys, `Document: ${doc.name}\nCategory: ${doc.category}\n\nCONTENT:\n${sample}`, { temperature: 0.2, maxTokens: 1200 });
-      if (!res.ok) return false;
-      const jsonMatch = res.content.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return false;
-      try {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.summary) doc.aiSummary = parsed.summary;
-        if (Array.isArray(parsed.chapters) && parsed.chapters.length) doc.chapters = parsed.chapters.slice(0, 25);
-        if (Array.isArray(parsed.definitions) && parsed.definitions.length) doc.definitions = parsed.definitions.slice(0, 25);
-        if (Array.isArray(parsed.formulas) && parsed.formulas.length) doc.formulas = parsed.formulas.slice(0, 20);
-        if (Array.isArray(parsed.concepts) && parsed.concepts.length) doc.concepts = parsed.concepts.slice(0, 20);
-        doc.analyzedByAi = true;
-        return true;
-      } catch {
-        return false;
       }
     }
 
@@ -1012,6 +1209,7 @@ Return ONLY valid JSON with this exact shape:
         }
       }
       saveState();
+      celebrate();
       toast(pulledTitle ? `Finished early! Pulled "${pulledTitle}" into today.` : `Completed "${s.title}" (+${mins}m logged).`, 'emerald');
       render();
     }
@@ -1189,23 +1387,37 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
       return `
         <div class="space-y-6">
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="card p-5 lg:col-span-2 flex flex-col justify-between bg-gradient-to-br from-indigo-600/10 via-white to-white dark:from-indigo-500/15 dark:via-zinc-900 dark:to-zinc-900 border-indigo-500/20">
+            <div class="card ep-hero p-6 lg:col-span-2 flex flex-col justify-between">
               <div>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 mb-3">${today}</span>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/20 text-white backdrop-blur-sm mb-3">${today}</span>
                 <h1 class="text-2xl font-bold tracking-tight">Welcome back, ${esc(state.settings.studentName)}</h1>
-                <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+                <p class="text-sm text-white/85 mt-1">
                   ${todaySessions.length
                     ? `You have ${todaySessions.filter(s => s.status !== 'completed' && s.status !== 'missed').length} remaining study block(s) today (${formatMins(todayPlanned)} planned).`
                     : 'Your workspace is ready. Add your subjects or click "Load Demo Subjects" above to explore every feature immediately.'}
                 </p>
               </div>
-              <div class="mt-5 space-y-2">
-                <div class="flex justify-between text-xs font-medium">
-                  <span class="text-zinc-500">Today's Study Progress</span>
-                  <span>${formatMins(todayLogged)} / ${formatMins(todayPlanned)} (${dailyPct}%)</span>
+              <div class="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 flex-1">
+                  <div class="relative h-14 w-14 shrink-0">
+                    <svg class="h-14 w-14 -rotate-90" viewBox="0 0 36 36">
+                      <path class="text-zinc-200 dark:text-zinc-800" stroke="currentColor" stroke-width="3.2" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="text-indigo-500 transition-all duration-700" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${dailyPct}, 100" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    </svg>
+                    <span class="absolute inset-0 flex items-center justify-center text-xs font-bold">${dailyPct}%</span>
+                  </div>
+                  <div class="flex-1 space-y-1">
+                    <div class="text-xs font-semibold">Today's Study Goal</div>
+                    <div class="text-xs text-white/80">${formatMins(todayLogged)} logged of ${formatMins(todayPlanned)} planned</div>
+                    <div class="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                      <div class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-500" style="width:${dailyPct}%"></div>
+                    </div>
+                  </div>
                 </div>
-                <div class="h-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                  <div class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:${dailyPct}%"></div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-nav="documents" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm text-xs font-medium inline-flex items-center gap-1"><i data-lucide="file-up" class="h-3.5 w-3.5"></i> Upload</button>
+                  <button data-nav="study" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm text-xs font-medium inline-flex items-center gap-1"><i data-lucide="zap" class="h-3.5 w-3.5"></i> Quick Quiz</button>
+                  <button data-nav="assistant" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm text-xs font-medium inline-flex items-center gap-1"><i data-lucide="bot" class="h-3.5 w-3.5"></i> Tutor</button>
                 </div>
               </div>
             </div>
@@ -1237,23 +1449,23 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
 
           <!-- KPI Row -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="card p-4">
-              <div class="text-xs text-zinc-500 flex justify-between"><span>Overall Preparation</span><i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-500"></i></div>
+            <div class="card p-4 bg-gradient-to-br from-emerald-500/15 to-teal-500/5 border-emerald-400/30">
+              <div class="text-xs text-emerald-700 dark:text-emerald-300 font-medium flex justify-between"><span>Overall Preparation</span><i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-500"></i></div>
               <div class="text-2xl font-bold mt-2">${overallPrep}%</div>
               <div class="h-1.5 mt-2 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${overallPrep}%"></div></div>
             </div>
-            <div class="card p-4">
-              <div class="text-xs text-zinc-500 flex justify-between"><span>Total Subjects</span><i data-lucide="book-open" class="h-4 w-4 text-indigo-500"></i></div>
+            <div class="card p-4 bg-gradient-to-br from-indigo-500/15 to-violet-500/5 border-indigo-400/30">
+              <div class="text-xs text-indigo-700 dark:text-indigo-300 font-medium flex justify-between"><span>Total Subjects</span><i data-lucide="book-open" class="h-4 w-4 text-indigo-500"></i></div>
               <div class="text-2xl font-bold mt-2">${state.subjects.length}</div>
               <div class="text-xs text-zinc-500 mt-1">${upcoming.length} upcoming exam(s)</div>
             </div>
-            <div class="card p-4">
-              <div class="text-xs text-zinc-500 flex justify-between"><span>Study Materials</span><i data-lucide="file-text" class="h-4 w-4 text-blue-500"></i></div>
+            <div class="card p-4 bg-gradient-to-br from-cyan-500/15 to-blue-500/5 border-cyan-400/30">
+              <div class="text-xs text-cyan-700 dark:text-cyan-300 font-medium flex justify-between"><span>Study Materials</span><i data-lucide="file-text" class="h-4 w-4 text-blue-500"></i></div>
               <div class="text-2xl font-bold mt-2">${state.documents.length}</div>
               <div class="text-xs text-zinc-500 mt-1">Notes, slides & PYQs</div>
             </div>
-            <div class="card p-4">
-              <div class="text-xs text-zinc-500 flex justify-between"><span>Topics Progress</span><i data-lucide="clock" class="h-4 w-4 text-amber-500"></i></div>
+            <div class="card p-4 bg-gradient-to-br from-amber-500/15 to-orange-500/5 border-amber-400/30">
+              <div class="text-xs text-amber-700 dark:text-amber-300 font-medium flex justify-between"><span>Topics Progress</span><i data-lucide="clock" class="h-4 w-4 text-amber-500"></i></div>
               <div class="text-2xl font-bold mt-2">${doneTopics}<span class="text-sm font-normal text-zinc-500"> / ${allTopics.length}</span></div>
               <div class="text-xs text-zinc-500 mt-1">${Math.max(0, allTopics.length - doneTopics)} remaining</div>
             </div>
@@ -1529,7 +1741,7 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
         <div class="space-y-6">
           <div>
             <h1 class="text-xl font-bold tracking-tight">Smart Document Upload & Library</h1>
-            <p class="text-sm text-zinc-500">Upload PDFs, PowerPoint (.pptx), Word (.docx), TXT/Markdown, or handwritten note photos (OCR). Uses free AI (when connected) + local extraction to analyze every file.</p>
+            <p class="text-sm text-zinc-500">Upload PDFs (including scanned photo PDFs with auto-OCR), PowerPoint (.pptx), Word (.docx), TXT/Markdown, or note photos. Analyzed automatically by ExamPilot's inbuilt intelligence.</p>
           </div>
 
           <form id="upload-doc-form" class="card p-5 space-y-4">
@@ -1722,13 +1934,16 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
             <button id="clear-chat-btn" class="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 self-start">Clear Chat</button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="tutor-model-sel" class="rounded-lg border border-indigo-400/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 px-3 py-2 text-xs font-medium">
+              ${AI_MODELS.map(m => `<option value="${m.id}" ${(state.settings.aiModel || 'gpt-4o-mini') === m.id ? 'selected' : ''} class="text-zinc-900">${esc(m.label)}</option>`).join('')}
+            </select>
             <select id="tutor-subject-sel" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs">
               <option value="">All Subjects</option>
               ${state.subjects.map(s => `<option value="${s.id}" ${ui.tutorSubjectId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select>
             <select id="tutor-mode-sel" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs">
-              <option value="explain" ${ui.tutorMode === 'explain' ? 'selected' : ''}>Mode: Explain from Notes</option>
+              <option value="explain" ${ui.tutorMode === 'explain' ? 'selected' : ''}>Mode: Explain Simply</option>
               <option value="definitions" ${ui.tutorMode === 'definitions' ? 'selected' : ''}>Mode: Key Definitions</option>
               <option value="formulas" ${ui.tutorMode === 'formulas' ? 'selected' : ''}>Mode: Explain Formulas</option>
               <option value="last_minute" ${ui.tutorMode === 'last_minute' ? 'selected' : ''}>Mode: Last-Minute Revision</option>
@@ -1879,7 +2094,7 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
             ${curCard ? `
               <div class="card p-6 max-w-xl mx-auto text-center space-y-4">
                 <div class="flex justify-between text-xs text-zinc-500"><span class="capitalize">${esc(curCard.type)}</span><span>Card ${ui.cardIndex + 1} / ${subjCards.length}</span></div>
-                <div id="flip-card-box" class="min-h-[160px] flex flex-col items-center justify-center p-6 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 cursor-pointer select-none">
+                <div id="flip-card-box" class="flip-stage min-h-[175px] flex flex-col items-center justify-center p-6 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 cursor-pointer select-none">
                   <div class="text-xs uppercase tracking-wider text-indigo-500 mb-2">${ui.cardFlipped ? 'Answer' : 'Prompt (Click to Flip)'}</div>
                   <p class="text-base font-medium leading-relaxed">${esc(ui.cardFlipped ? curCard.back : curCard.front)}</p>
                   <span class="text-[11px] text-zinc-500 mt-3">Source: ${esc(curCard.source)}</span>
@@ -2284,37 +2499,16 @@ create policy "Users manage own vault" on public.user_vaults
             </div>
           </div>
 
-          <!-- Free AI Intelligence Engine (₹0 Groq / OpenRouter) -->
-          <form id="ai-cfg-form" class="card p-5 space-y-4 border-emerald-500/25">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <div class="flex items-center gap-2">
-                <i data-lucide="bot" class="h-4 w-4 text-emerald-500"></i>
-                <h2 class="text-sm font-semibold">AI Intelligence Engine (₹0 Free Tier)</h2>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getAiConfig().apiKey ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${getAiConfig().apiKey ? 'AI Connected (' + esc(getAiConfig().model) + ')' : 'Local Non-AI Mode'}</span>
+          <!-- Inbuilt Intelligence Info -->
+          <div class="card p-5 flex items-center justify-between flex-wrap gap-3 border-emerald-500/25">
+            <div>
+              <h2 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="cpu" class="h-4 w-4 text-emerald-500"></i> Inbuilt Exam Intelligence (Zero API Keys)</h2>
+              <p class="text-xs text-zinc-500 mt-1">PDF &amp; photo-PDF OCR scanning, document summarization, definition/formula extraction, multi-exam planning, and grounded tutoring all run built-in for ₹0.</p>
             </div>
-            <p class="text-xs text-zinc-500">Connect a free <strong>Groq</strong> key (recommended — ₹0 forever, no credit card, blazing-fast Llama 3.3 70B at <code>console.groq.com</code>) to unlock deep AI file analysis, smart multi-exam planning, and conversational AI tutoring.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="text-[11px] text-zinc-500 block mb-1">Free AI Provider</label>
-                <select name="provider" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs">
-                  <option value="groq" ${getAiConfig().provider === 'groq' ? 'selected' : ''}>Groq Free Tier (Llama 3.3 70B)</option>
-                  <option value="openrouter" ${getAiConfig().provider === 'openrouter' ? 'selected' : ''}>OpenRouter Free Models</option>
-                </select>
-              </div>
-              <div>
-                <label class="text-[11px] text-zinc-500 block mb-1">Model</label>
-                <input name="model" value="${esc(getAiConfig().model)}" placeholder="llama-3.3-70b-versatile" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
-              </div>
-              <div>
-                <label class="text-[11px] text-zinc-500 block mb-1">Free API Key (saved only on your device)</label>
-                <input name="apiKey" type="password" value="${esc(getAiConfig().apiKey)}" placeholder="gsk_..." class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
-              </div>
-            </div>
-            <div class="flex justify-end"><button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Save Free AI Engine</button></div>
-          </form>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Active &amp; Built-In</span>
+          </div>
 
-                    <form id="settings-form" class="card p-5 space-y-4">
+          <form id="settings-form" class="card p-5 space-y-4">
             <h2 class="text-sm font-semibold">Profile & Study Goal</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label class="text-xs text-zinc-500 block mb-1">Your Name</label><input name="studentName" value="${esc(state.settings.studentName)}" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm" /></div>
@@ -2476,6 +2670,7 @@ create policy "Users manage own vault" on public.user_vaults
       }
       ui.quizResult = { score, totalMarks: ui.activeQuiz.totalMarks, percentage: pct, weakTopics, breakdown };
       saveState();
+      if (pct >= 70) celebrate();
       render();
     }
 
@@ -2612,7 +2807,7 @@ create policy "Users manage own vault" on public.user_vaults
           }
           const ta = document.getElementById('doc-paste-input');
           if (ta) ta.value = res.text;
-          setSt(`Extracted ${res.text.split(/\s+/).length} words from "${f.name}". Click "Analyze & Save Document".`);
+          setSt(`Extracted ${res.text.split(/\s+/).length} words from "${f.name}"${res.note || ''}. Click "Analyze & Save Document".`);
           toast(`Extracted text from "${f.name}"!`, 'emerald');
         });
       }
@@ -2638,9 +2833,23 @@ create policy "Users manage own vault" on public.user_vaults
             ...an,
             createdAt: todayISO(0)
           };
-          if (getAiConfig().apiKey) {
-            toast('AI is deeply analyzing your document...', 'indigo');
-            await enrichDocumentWithAI(newDoc);
+          inbuiltEnrichDocument(newDoc);
+          if ((state.settings.aiModel || 'gpt-4o-mini') !== 'offline' && window.puter?.ai?.chat) {
+            toast('Built-in AI is analyzing your document...', 'indigo');
+            const aiDoc = await callInbuiltFrontierAI(
+              'Extract a concise 2-sentence study summary and up to 8 key chapter/topic titles from these student notes. Return JSON: {"summary":"...","chapters":["..."]}. Return ONLY valid JSON.',
+              `File: ${newDoc.name}\nContent:\n${newDoc.rawText.slice(0, 6000)}`
+            );
+            if (aiDoc.ok) {
+              const jm = aiDoc.content.match(/\{[\s\S]*\}/);
+              if (jm) {
+                try {
+                  const p = JSON.parse(jm[0]);
+                  if (p.summary) newDoc.aiSummary = p.summary;
+                  if (Array.isArray(p.chapters) && p.chapters.length) newDoc.chapters = p.chapters.slice(0, 20);
+                } catch {}
+              }
+            }
           }
           state.documents.unshift(newDoc);
           docParseStatus = '';
@@ -2715,43 +2924,35 @@ create policy "Users manage own vault" on public.user_vaults
       const clearChat = document.getElementById('clear-chat-btn');
       if (clearChat) clearChat.addEventListener('click', () => { state.chatMessages = []; saveState(); render(); });
 
-      const aiPlanBtn = document.getElementById('ai-optimize-plan-btn');
-      if (aiPlanBtn) {
-        aiPlanBtn.addEventListener('click', async () => {
-          if (!getAiConfig().apiKey) {
-            toast('Add your free Groq API key in Settings → AI Intelligence Engine first!', 'amber');
-            navigate('settings');
-            return;
-          }
-          toast('AI is analyzing your multiple exams and study materials...', 'indigo');
-          const examSummary = getAllUpcomingExams().map(e => `${e.name} on ${e.date} (${e.priority})`).join('; ') || 'No exams dated yet';
-          const subjSummary = state.subjects.map(s => `${s.name} (prep ${getSubjectPrep(s)}%, diff ${s.difficulty}/5, topics: ${(s.topics || []).map(t => t.title).slice(0, 6).join(', ')})`).join('\n');
-          const res = await callFreeAI(
-            'You are ExamPilot AI Study Strategist. Given the student\'s multiple simultaneous exams and subjects, provide a crisp, actionable 5-bullet multi-exam strategy: what to prioritize this week, how to avoid overlap across shared subjects, and high-yield revision timing.',
-            `UPCOMING EXAMS: ${examSummary}\nDAILY HOURS: ${state.planConfig.dailyHours}h\n\nSUBJECTS:\n${subjSummary}`
-          );
-          if (res.ok) {
-            state.chatMessages.push({ id: uid(), role: 'assistant', subjectId: '', content: '### AI Multi-Exam Study Strategy\n' + res.content, sources: ['Multi-Exam Planner'] });
-            saveState();
-            toast('AI strategy ready! Opening Study Tutor.', 'emerald');
-            navigate('assistant');
-          } else {
-            toast('AI error: ' + res.reason, 'rose');
-          }
+      const tutorModelSel = document.getElementById('tutor-model-sel');
+      if (tutorModelSel) {
+        tutorModelSel.addEventListener('change', () => {
+          state.settings.aiModel = tutorModelSel.value;
+          saveState();
+          toast('Switched AI model to ' + (AI_MODELS.find(m => m.id === tutorModelSel.value)?.label || tutorModelSel.value), 'indigo');
+          render();
         });
       }
 
-      const aiCfgForm = document.getElementById('ai-cfg-form');
-      if (aiCfgForm) {
-        aiCfgForm.addEventListener('submit', e => {
-          e.preventDefault();
-          const fd = new FormData(aiCfgForm);
-          const provider = String(fd.get('provider') || 'groq');
-          const model = String(fd.get('model') || '').trim() || (provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile');
-          const apiKey = String(fd.get('apiKey') || '').trim();
-          saveAiConfig(provider, apiKey, model);
-          toast(apiKey ? `Free AI Engine connected (${model})!` : 'Switched to Local Non-AI Mode.', 'emerald');
-          render();
+      const aiPlanBtn = document.getElementById('ai-optimize-plan-btn');
+      if (aiPlanBtn) {
+        aiPlanBtn.addEventListener('click', async () => {
+          toast('Built-in AI is crafting your multi-exam strategy...', 'indigo');
+          const base = inbuiltMultiExamStrategy();
+          const aiRes = await callInbuiltFrontierAI(
+            'You are ExamPilot, an expert AI exam coach. Rewrite and elevate this student\'s multi-exam strategy with clear, practical priorities, time-blocking advice across shared subjects, and high-yield exam tips.',
+            base
+          );
+          state.chatMessages.push({
+            id: uid(),
+            role: 'assistant',
+            subjectId: '',
+            content: aiRes.ok ? aiRes.content : base,
+            sources: [aiRes.ok ? `Built-in AI (${aiRes.model})` : 'Inbuilt Multi-Exam Strategist']
+          });
+          saveState();
+          toast('Strategy ready in Study Tutor!', 'emerald');
+          navigate('assistant');
         });
       }
 
@@ -2760,51 +2961,35 @@ create policy "Users manage own vault" on public.user_vaults
         tutorForm.addEventListener('submit', async e => {
           e.preventDefault();
           const q = String(new FormData(tutorForm).get('question') || '').trim();
-          if (!q || aiBusy) return;
+          if (!q || aiGenerating) return;
           state.chatMessages.push({ id: uid(), role: 'user', subjectId: ui.tutorSubjectId, content: q });
           saveState();
           render();
 
           const hits = searchNotes(q, ui.tutorSubjectId);
-          const docs = state.documents.filter(d => !ui.tutorSubjectId || d.subjectId === ui.tutorSubjectId);
           const sources = [...new Set(hits.map(h => h.fileName))];
           let reply = '';
 
-          if (getAiConfig().apiKey) {
-            aiBusy = true;
+          if ((state.settings.aiModel || 'gpt-4o-mini') !== 'offline' && window.puter?.ai?.chat) {
+            aiGenerating = true;
+            toast('AI is thinking...', 'indigo');
             const ctx = hits.length
-              ? hits.slice(0, 4).map((h, i) => `[Source ${i + 1}: ${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n---\n\n')
-              : 'NO MATCHING UPLOADED NOTES FOUND.';
-            const sys = `You are ExamPilot, a personal AI exam tutor.
-RULES:
-1. Prioritize the student's uploaded study notes below.
-2. Structure your reply with two clear sections:
-   ### From Your Uploaded Notes
-   (Directly grounded facts & citations like [File.pdf])
-   ### Additional AI Explanation & Examples
-   (Clear intuition, step-by-step reasoning, or worked exam example)
-3. Mode requested: ${ui.tutorMode}.`;
-            const aiRes = await callFreeAI(sys, `UPLOADED NOTES:\n${ctx}\n\nSTUDENT QUESTION:\n${q}`);
-            aiBusy = false;
+              ? hits.slice(0, 4).map((h, i) => `[Source ${i + 1}: ${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n')
+              : 'NO MATCHING UPLOADED NOTES FOUND FOR THIS QUERY.';
+            const aiRes = await callInbuiltFrontierAI(
+              `You are ExamPilot, a personal AI exam tutor (mode: ${ui.tutorMode}). Prioritize the student's uploaded study notes below. Structure your response into:\n### From Your Uploaded Notes\n(Cited facts from the uploaded files)\n### Additional Explanation & Examples\n(Clear intuition, steps, or exam examples)`,
+              `UPLOADED NOTES:\n${ctx}\n\nSTUDENT QUESTION:\n${q}`
+            );
+            aiGenerating = false;
             if (aiRes.ok) {
               reply = aiRes.content;
-            } else {
-              toast('AI fallback to local search: ' + aiRes.reason, 'amber');
+              sources.push('AI: ' + aiRes.model);
             }
           }
 
           if (!reply) {
-            if (ui.tutorMode === 'formulas') {
-              const forms = docs.flatMap(d => (d.formulas || []).map(f => `• ${f} [${d.name}]`));
-              reply = forms.length ? `### Formulas From Your Uploaded Notes\n${forms.join('\n')}` : 'No formulas found in your uploaded notes yet.';
-            } else if (ui.tutorMode === 'definitions') {
-              const defs = docs.flatMap(d => (d.definitions || []).map(x => `• ${x.term}: ${x.definition} [${d.name}]`));
-              reply = defs.length ? `### Definitions From Your Uploaded Notes\n${defs.slice(0, 10).join('\n')}` : 'No definitions extracted yet.';
-            } else if (hits.length) {
-              reply = `### From Your Uploaded Notes\n${hits.slice(0, 3).map((h, i) => `${i + 1}. [${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n')}\n\n### Tip\nConnect a free Groq API key in Settings → AI Intelligence Engine to get full AI explanations on top of your uploaded files.`;
-            } else {
-              reply = `No matching passages found in your uploaded notes for "${q}". Upload your PDF/PPTX/DOCX notes in Documents or connect a free Groq AI key in Settings.`;
-            }
+            const local = inbuiltAnswerQuestion(q, ui.tutorSubjectId, ui.tutorMode);
+            reply = local.reply;
           }
 
           state.chatMessages.push({ id: uid(), role: 'assistant', subjectId: ui.tutorSubjectId, content: reply, sources });
@@ -3161,6 +3346,7 @@ RULES:
 
     function applyTheme() {
       const root = document.documentElement;
+      root.setAttribute('data-palette', state.settings.palette || 'aurora');
       const btn = document.getElementById('theme-toggle-btn');
       if (state.settings.theme === 'light') {
         root.classList.remove('dark');
@@ -3205,11 +3391,81 @@ RULES:
       state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
       saveState(); render();
     });
+    document.getElementById('palette-cycle-btn')?.addEventListener('click', () => {
+      const order = ['aurora', 'ocean', 'sunset'];
+      const cur = order.indexOf(state.settings.palette || 'aurora');
+      const next = order[(cur + 1) % order.length];
+      state.settings.palette = next;
+      saveState();
+      toast('Theme switched to ' + next.charAt(0).toUpperCase() + next.slice(1) + '!', 'indigo');
+      render();
+    });
     document.getElementById('sample-data-btn')?.addEventListener('click', loadSampleData);
     document.getElementById('account-pill-btn')?.addEventListener('click', () => navigate('settings'));
 
+    function celebrate() {
+      if (typeof window.confetti === 'function') {
+        try {
+          window.confetti({ particleCount: 55, spread: 62, origin: { y: 0.72 }, colors: ['#6366f1', '#10b981', '#a5b4fc', '#f59e0b'] });
+        } catch {}
+      }
+    }
+
+    // Live Pomodoro Focus Timer (auto-logs completed study blocks!)
+    let focusSeconds = 25 * 60;
+    let focusRunning = false;
+    let focusInterval = null;
+
+    function updateFocusUI() {
+      const clk = document.getElementById('focus-clock');
+      const btn = document.getElementById('focus-toggle-btn');
+      const dot = document.getElementById('focus-dot');
+      const box = document.getElementById('focus-timer-widget');
+      if (clk) {
+        const m = String(Math.floor(focusSeconds / 60)).padStart(2, '0');
+        const s = String(focusSeconds % 60).padStart(2, '0');
+        clk.textContent = `${m}:${s}`;
+      }
+      if (btn) btn.textContent = focusRunning ? 'Pause' : 'Start';
+      if (dot) dot.className = `h-2 w-2 rounded-full ${focusRunning ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'}`;
+      if (box) box.classList.toggle('focus-running', focusRunning);
+    }
+
+    document.getElementById('focus-toggle-btn')?.addEventListener('click', () => {
+      if (focusRunning) {
+        clearInterval(focusInterval);
+        focusRunning = false;
+        updateFocusUI();
+      } else {
+        focusRunning = true;
+        updateFocusUI();
+        focusInterval = setInterval(() => {
+          focusSeconds--;
+          if (focusSeconds <= 0) {
+            clearInterval(focusInterval);
+            focusRunning = false;
+            focusSeconds = 25 * 60;
+            state.studyLogs.push({ id: uid(), subjectId: state.subjects[0]?.id || '', minutes: 25, date: todayISO(0) });
+            saveState();
+            celebrate();
+            toast('25-minute focus sprint complete! Logged +25m to your progress.', 'emerald');
+            render();
+          }
+          updateFocusUI();
+        }, 1000);
+      }
+    });
+
+    document.getElementById('focus-reset-btn')?.addEventListener('click', () => {
+      if (focusInterval) clearInterval(focusInterval);
+      focusRunning = false;
+      focusSeconds = 25 * 60;
+      updateFocusUI();
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       render();
+      updateFocusUI();
       initCloudSync();
     });
   </script>
