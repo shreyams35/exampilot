@@ -15,6 +15,10 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -185,6 +189,7 @@
       return {
         settings: { studentName: 'Student', dailyGoalHours: 4, theme: 'dark' },
         subjects: [],
+        exams: [],
         documents: [],
         planConfig: { dailyHours: 4, includeBufferDays: true, fallbackDays: 21 },
         sessions: [],
@@ -391,6 +396,227 @@
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(() => { el.remove(); }, 3400);
+    }
+
+    // =========================================================================
+    // 1C. FREE AI INTELLIGENCE ENGINE (Groq Free Llama 3.3 70B / OpenRouter ₹0)
+    //     & UNIVERSAL FILE PARSER (PDF, DOCX, PPTX, TXT, MD, CSV, Image OCR)
+    // =========================================================================
+    const AI_CFG_KEY = 'exampilot_ai_cfg_v1';
+    let docParseStatus = '';
+    let aiBusy = false;
+
+    function getAiConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}');
+        return {
+          provider: saved.provider || 'groq',
+          apiKey: (saved.apiKey || '').trim(),
+          model: saved.model || (saved.provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile')
+        };
+      } catch {
+        return { provider: 'groq', apiKey: '', model: 'llama-3.3-70b-versatile' };
+      }
+    }
+
+    function saveAiConfig(provider, apiKey, model) {
+      try {
+        localStorage.setItem(AI_CFG_KEY, JSON.stringify({ provider, apiKey: apiKey.trim(), model: model.trim() }));
+      } catch {}
+    }
+
+    async function callFreeAI(systemPrompt, userPrompt, { temperature = 0.3, maxTokens = 1400 } = {}) {
+      const cfg = getAiConfig();
+      if (!cfg.apiKey) return { ok: false, usedAi: false, content: '', reason: 'No free AI key configured' };
+
+      const endpoint =
+        cfg.provider === 'openrouter'
+          ? 'https://openrouter.ai/api/v1/chat/completions'
+          : 'https://api.groq.com/openai/v1/chat/completions';
+
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + cfg.apiKey
+      };
+      if (cfg.provider === 'openrouter') {
+        headers['HTTP-Referer'] = window.location.origin;
+        headers['X-Title'] = 'ExamPilot';
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: cfg.model || (cfg.provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile'),
+            temperature,
+            max_tokens: maxTokens,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || ('HTTP ' + res.status));
+        }
+        const content = data?.choices?.[0]?.message?.content || '';
+        return { ok: Boolean(content), usedAi: true, model: cfg.model, content, reason: '' };
+      } catch (err) {
+        return { ok: false, usedAi: false, content: '', reason: err.message || 'AI request failed' };
+      }
+    }
+
+    async function parseAnyUploadedFile(file, onProgress) {
+      const name = file.name || 'file';
+      const ext = (name.split('.').pop() || '').toLowerCase();
+
+      try {
+        if (['txt', 'md', 'markdown', 'csv', 'json'].includes(ext)) {
+          onProgress('Reading text file...');
+          const text = await file.text();
+          return text.trim() ? { ok: true, text: text.trim() } : { ok: false, text: '', error: 'Text file is empty.' };
+        }
+
+        if (ext === 'pdf') {
+          if (!window.pdfjsLib) return { ok: false, text: '', error: 'PDF library still loading. Check internet connection and try again.' };
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          onProgress('Opening PDF...');
+          const buf = await file.arrayBuffer();
+          const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+          const pages = [];
+          for (let i = 1; i <= pdf.numPages; i++) {
+            onProgress(`Extracting PDF page ${i} of ${pdf.numPages}...`);
+            const page = await pdf.getPage(i);
+            const tc = await page.getTextContent();
+            const line = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+            if (line) pages.push(`--- Page ${i} ---\n${line}`);
+          }
+          const full = pages.join('\n\n').trim();
+          if (full.length < 15) {
+            return { ok: false, text: '', error: 'This PDF appears to be scanned/image-only with no selectable text. Take a screenshot/image of the pages and upload as PNG/JPG to run OCR, or paste text manually.' };
+          }
+          return { ok: true, text: full };
+        }
+
+        if (ext === 'docx') {
+          if (!window.mammoth) return { ok: false, text: '', error: 'Word (.docx) parser still loading. Try again in a moment.' };
+          onProgress('Extracting Word document (.docx)...');
+          const buf = await file.arrayBuffer();
+          const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
+          const text = (res.value || '').trim();
+          return text ? { ok: true, text } : { ok: false, text: '', error: 'No text found inside this .docx file.' };
+        }
+
+        if (ext === 'pptx') {
+          if (!window.JSZip) return { ok: false, text: '', error: 'PowerPoint (.pptx) parser still loading. Try again in a moment.' };
+          onProgress('Reading PowerPoint slides (.pptx)...');
+          const buf = await file.arrayBuffer();
+          const zip = await window.JSZip.loadAsync(buf);
+          const slideFiles = Object.keys(zip.files)
+            .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+            .sort((a, b) => parseInt(a.match(/slide(\d+)/i)?.[1] || '0', 10) - parseInt(b.match(/slide(\d+)/i)?.[1] || '0', 10));
+          if (!slideFiles.length) return { ok: false, text: '', error: 'No slides found inside this .pptx file.' };
+          const slides = [];
+          for (let i = 0; i < slideFiles.length; i++) {
+            onProgress(`Extracting slide ${i + 1} of ${slideFiles.length}...`);
+            const xml = await zip.files[slideFiles[i]].async('string');
+            const matches = [...xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)];
+            const joined = matches.map(m => m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")).join(' ').replace(/\s+/g, ' ').trim();
+            if (joined) slides.push(`# Slide ${i + 1}\n${joined}`);
+          }
+          const full = slides.join('\n\n').trim();
+          return full ? { ok: true, text: full } : { ok: false, text: '', error: 'Slides contained no extractable text (possibly image-only slides).' };
+        }
+
+        if (['png', 'jpg', 'jpeg', 'webp', 'bmp'].includes(ext)) {
+          if (!window.Tesseract) return { ok: false, text: '', error: 'Image OCR engine still loading. Try again in a moment.' };
+          onProgress('Running OCR on image (takes ~5–15 seconds)...');
+          const result = await window.Tesseract.recognize(file, 'eng', {
+            logger: m => {
+              if (m.status === 'recognizing text') onProgress(`Running OCR (${Math.round((m.progress || 0) * 100)}%)...`);
+            }
+          });
+          const text = (result?.data?.text || '').trim();
+          return text.length >= 8 ? { ok: true, text } : { ok: false, text: '', error: 'OCR could not read clear text from this image. Try a sharper photo or paste notes manually.' };
+        }
+
+        if (ext === 'doc' || ext === 'ppt') {
+          return { ok: false, text: '', error: `Legacy .${ext} format is binary. Save it as .${ext}x or .pdf in Word/PowerPoint/Google Docs and upload again.` };
+        }
+
+        return { ok: false, text: '', error: `Unsupported file type ".${ext}". Supported: PDF, DOCX, PPTX, TXT, MD, CSV, PNG, JPG, WEBP.` };
+      } catch (err) {
+        return { ok: false, text: '', error: 'Failed to read file: ' + (err.message || 'Unknown error') };
+      }
+    }
+
+    async function enrichDocumentWithAI(doc) {
+      const cfg = getAiConfig();
+      if (!cfg.apiKey || !doc.rawText) return false;
+      const sample = doc.rawText.slice(0, 7000);
+      const sys = `You are ExamPilot AI Document Analyzer. Extract structured study data from the student's uploaded material.
+Return ONLY valid JSON with this exact shape:
+{
+  "summary": "2-3 sentence concise overview",
+  "chapters": ["Chapter/Topic 1", "Chapter/Topic 2"],
+  "definitions": [{"term": "Term", "definition": "Clear definition from text"}],
+  "formulas": ["Formula = expression"],
+  "concepts": [{"concept": "Concept name", "mentions": 3}]
+}`;
+      const res = await callFreeAI(sys, `Document: ${doc.name}\nCategory: ${doc.category}\n\nCONTENT:\n${sample}`, { temperature: 0.2, maxTokens: 1200 });
+      if (!res.ok) return false;
+      const jsonMatch = res.content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return false;
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed.summary) doc.aiSummary = parsed.summary;
+        if (Array.isArray(parsed.chapters) && parsed.chapters.length) doc.chapters = parsed.chapters.slice(0, 25);
+        if (Array.isArray(parsed.definitions) && parsed.definitions.length) doc.definitions = parsed.definitions.slice(0, 25);
+        if (Array.isArray(parsed.formulas) && parsed.formulas.length) doc.formulas = parsed.formulas.slice(0, 20);
+        if (Array.isArray(parsed.concepts) && parsed.concepts.length) doc.concepts = parsed.concepts.slice(0, 20);
+        doc.analyzedByAi = true;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function getAllUpcomingExams() {
+      const today = todayISO(0);
+      const list = [];
+      // 1. Explicit multi-subject exams
+      for (const ex of (state.exams || [])) {
+        if (ex.date && ex.date >= today) {
+          list.push({ ...ex, isMulti: true });
+        }
+      }
+      // 2. Legacy per-subject exam dates (if not already covered by an exam on the same date)
+      for (const s of (state.subjects || [])) {
+        if (s.examDate && s.examDate >= today) {
+          const dup = list.some(e => e.date === s.examDate && (e.subjectIds || []).includes(s.id));
+          if (!dup) {
+            list.push({ id: 'subj_' + s.id, name: s.name + ' Exam', date: s.examDate, priority: 'Normal', subjectIds: [s.id], isMulti: false });
+          }
+        }
+      }
+      return list.sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function getEarliestExamForSubject(subjectId, startDate) {
+      const candidates = [];
+      for (const ex of (state.exams || [])) {
+        if (ex.date && ex.date >= startDate && (ex.subjectIds || []).includes(subjectId)) {
+          candidates.push({ name: ex.name, date: ex.date, priority: ex.priority || 'Normal' });
+        }
+      }
+      const subj = state.subjects.find(s => s.id === subjectId);
+      if (subj?.examDate && subj.examDate >= startDate) {
+        candidates.push({ name: subj.name + ' Exam', date: subj.examDate, priority: 'Normal' });
+      }
+      candidates.sort((a, b) => a.date.localeCompare(b.date));
+      return candidates[0] || null;
     }
 
     // =========================================================================
@@ -623,14 +849,26 @@
       const subjects = state.subjects.filter(s => !selectedIds.length || selectedIds.includes(s.id));
       if (!subjects.length) { toast('Add at least one subject first.', 'amber'); return; }
 
-      const examDates = subjects.map(s => s.examDate).filter(d => d && d >= start).sort();
+      // Gather ALL exam dates across multi-exam definitions AND per-subject dates
+      const multiExamDates = (state.exams || [])
+        .filter(e => e.date && e.date >= start && (!selectedIds.length || (e.subjectIds || []).some(id => selectedIds.includes(id))))
+        .map(e => e.date);
+      const subjExamDates = subjects.map(s => s.examDate).filter(d => d && d >= start);
+      const examDates = [...new Set([...multiExamDates, ...subjExamDates])].sort();
+
       const horizonEnd = examDates.length ? examDates[examDates.length - 1] : todayISO(Math.max(7, Math.min(60, Number(fallbackDays) || 21)));
       const totalDays = Math.max(1, Math.min(90, daysUntil(horizonEnd) || 21));
 
       const queue = [];
       for (const subj of subjects) {
-        const dLeft = subj.examDate && subj.examDate >= start ? Math.max(1, daysUntil(subj.examDate)) : totalDays;
-        const urgency = 28 / dLeft;
+        // Find all exams covering this subject (a single subject can be in Mid-Sem + End-Sem simultaneously!)
+        const subjExams = (state.exams || []).filter(e => e.date && e.date >= start && (e.subjectIds || []).includes(subj.id)).sort((a, b) => a.date.localeCompare(b.date));
+        const earliest = getEarliestExamForSubject(subj.id, start);
+        const targetDate = earliest ? earliest.date : horizonEnd;
+        const examTag = subjExams.length > 1 ? ` [${subjExams.map(e => e.name).slice(0, 2).join(' + ')}]` : earliest ? ` [${earliest.name}]` : '';
+        const multiBoost = subjExams.length > 1 ? 1.25 : (earliest?.priority === 'High' ? 1.3 : 1.0);
+        const dLeft = targetDate >= start ? Math.max(1, daysUntil(targetDate)) : totalDays;
+        const urgency = (28 / dLeft) * multiBoost;
         const diffW = (subj.difficulty || 3) * 0.45;
         const gapW = (100 - getSubjectPrep(subj)) / 50;
         const unmastered = (subj.topics || []).filter(t => t.status !== 'mastered');
@@ -640,8 +878,8 @@
             queue.push({
               subjectId: subj.id,
               topicId: t.id,
-              examDate: subj.examDate || horizonEnd,
-              title: `${subj.name}: ${t.title}`,
+              examDate: targetDate,
+              title: `${subj.name}: ${t.title}${examTag}`,
               type: t.status === 'needs_revision' || t.status === 'completed' ? 'revision' : 'study',
               mins: Math.min(90, Math.max(35, Math.round((t.estimatedHours || 1.25) * 60))),
               priority: Number(((urgency + diffW + gapW) * boost).toFixed(2))
@@ -652,8 +890,8 @@
             queue.push({
               subjectId: subj.id,
               topicId: null,
-              examDate: subj.examDate || horizonEnd,
-              title: `${subj.name}: Core Study Block ${i}`,
+              examDate: targetDate,
+              title: `${subj.name}: Core Study Block ${i}${examTag}`,
               type: 'study',
               mins: 60,
               priority: Number((urgency + diffW + gapW).toFixed(2))
@@ -1117,12 +1355,13 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
     }
 
     function renderSubjects() {
+      const upcomingExams = getAllUpcomingExams();
       return `
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h1 class="text-xl font-bold tracking-tight">Subjects & Syllabus</h1>
-              <p class="text-sm text-zinc-500">Manage all subjects together with exam dates, chapters, topics, and completion status.</p>
+              <h1 class="text-xl font-bold tracking-tight">Subjects, Syllabus &amp; Multiple Exams</h1>
+              <p class="text-sm text-zinc-500">Create multiple exams (e.g. Mid-Sem, End-Sem, Unit Tests) sharing the same subjects — ExamPilot plans all of them together.</p>
             </div>
             <button id="toggle-add-subject" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium inline-flex items-center gap-2 self-start">
               <i data-lucide="plus" class="h-4 w-4"></i> Add Subject
@@ -1152,6 +1391,66 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
               </div>
             </form>
           ` : ''}
+
+          <!-- Multi-Exam Manager (Same Subjects Across Multiple Exams) -->
+          <div class="card p-5 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-sm font-semibold">Multiple Examinations Manager</h2>
+                <p class="text-xs text-zinc-500">Assign the same subjects to multiple upcoming exams (e.g. Internal Test + Finals) so the planner prepares you for all of them simultaneously.</p>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">${(state.exams || []).length} exam(s)</span>
+            </div>
+
+            ${state.subjects.length > 0 ? `
+              <form id="add-exam-form" class="space-y-3 p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input name="name" required placeholder="Exam name (e.g. Mid-Sem Exam / GATE)" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs" />
+                  <input name="date" type="date" required class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs" />
+                  <select name="priority" class="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs">
+                    <option value="High">High Priority</option>
+                    <option value="Normal" selected>Normal Priority</option>
+                  </select>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="text-[11px] text-zinc-500">Select subjects included in this exam:</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${state.subjects.map(s => `
+                      <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs cursor-pointer">
+                        <input type="checkbox" name="subjectIds" value="${s.id}" checked />
+                        <span>${esc(s.name)}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">+ Add Exam</button>
+                </div>
+              </form>
+            ` : `<p class="text-xs text-zinc-500">Add at least one subject below to link it to multiple exams.</p>`}
+
+            ${(state.exams || []).length > 0 ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${(state.exams || []).map(ex => {
+                  const dl = daysUntil(ex.date);
+                  const names = (ex.subjectIds || []).map(id => state.subjects.find(s => s.id === id)?.name).filter(Boolean);
+                  return `
+                    <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-sm font-semibold">${esc(ex.name)}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[11px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">${ex.date}${dl !== null && dl >= 0 ? ` (${dl}d)` : ''}</span>
+                          ${ex.priority === 'High' ? `<span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-500">High</span>` : ''}
+                        </div>
+                        <div class="text-xs text-zinc-500 mt-1">Subjects: ${esc(names.join(', ') || 'None')}</div>
+                      </div>
+                      <button data-del-exam="${ex.id}" class="p-1 text-zinc-400 hover:text-rose-500 shrink-0"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
 
           ${state.subjects.length === 0 ? `
             <div class="card p-10 text-center space-y-3">
@@ -1230,14 +1529,15 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
         <div class="space-y-6">
           <div>
             <h1 class="text-xl font-bold tracking-tight">Smart Document Upload & Library</h1>
-            <p class="text-sm text-zinc-500">Upload TXT/Markdown files or paste notes/PYQs from PDFs, Word, or slides. Extracts chapters, definitions, formulas, and searchable chunks locally.</p>
+            <p class="text-sm text-zinc-500">Upload PDFs, PowerPoint (.pptx), Word (.docx), TXT/Markdown, or handwritten note photos (OCR). Uses free AI (when connected) + local extraction to analyze every file.</p>
           </div>
 
           <form id="upload-doc-form" class="card p-5 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div class="md:col-span-2">
-                <label class="text-xs text-zinc-500 block mb-1">Upload File (.txt, .md, .csv) OR Paste Below</label>
-                <input id="doc-file-input" type="file" accept=".txt,.md,.markdown,.csv" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs" />
+                <label class="text-xs text-zinc-500 block mb-1">Upload ANY Study File (PDF, PowerPoint .pptx, Word .docx, TXT, MD, or Image OCR)</label>
+                <input id="doc-file-input" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,.png,.jpg,.jpeg,.webp" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs" />
+                <div id="doc-parse-status" class="text-[11px] text-indigo-500 mt-1">${esc(docParseStatus)}</div>
               </div>
               <div>
                 <label class="text-xs text-zinc-500 block mb-1">Subject</label>
@@ -1318,11 +1618,13 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
                     ${subj ? `<span class="px-2 py-0.5 rounded-full text-[11px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">${esc(subj.name)}</span>` : ''}
                     <span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Analyzed</span>
                   </div>
+                  ${d.aiSummary ? `<p class="text-xs text-zinc-600 dark:text-zinc-300 bg-indigo-500/5 border border-indigo-500/15 p-2.5 rounded-lg">${esc(d.aiSummary)}</p>` : ''}
                   <div class="grid grid-cols-3 gap-2 text-center">
                     <div class="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-950"><div class="text-sm font-bold">${(d.chapters || []).length}</div><div class="text-[11px] text-zinc-500">Chapters</div></div>
                     <div class="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-950"><div class="text-sm font-bold">${(d.definitions || []).length}</div><div class="text-[11px] text-zinc-500">Definitions</div></div>
                     <div class="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-950"><div class="text-sm font-bold">${(d.formulas || []).length}</div><div class="text-[11px] text-zinc-500">Formulas</div></div>
                   </div>
+                  ${d.subjectId && (d.chapters || []).length > 0 ? `<button data-import-topics="${d.id}" class="w-full py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-medium">+ Add Detected Chapters/Topics to Subject Syllabus</button>` : ''}
                 </div>
               `;
             }).join('')}
@@ -1352,9 +1654,12 @@ Effective Access Time = (1 - p) * ma + p * page_fault_time`;
               <div><label class="text-xs text-zinc-500 block mb-1">Fallback Days (if no exam date)</label><input name="fallbackDays" type="number" min="7" max="60" value="${state.planConfig.fallbackDays}" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm" /></div>
               <div class="flex items-end pb-2"><label class="flex items-center gap-2 text-sm cursor-pointer"><input name="includeBuffer" type="checkbox" ${state.planConfig.includeBufferDays ? 'checked' : ''} /> Include pre-exam & weekly buffer days</label></div>
             </div>
-            <div class="flex justify-end">
+            <div class="flex justify-end flex-wrap gap-2">
+              <button type="button" id="ai-optimize-plan-btn" class="px-4 py-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-sm font-medium inline-flex items-center gap-2">
+                <i data-lucide="bot" class="h-4 w-4"></i> AI Strategy &amp; Focus Tips
+              </button>
               <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium inline-flex items-center gap-2">
-                <i data-lucide="sparkles" class="h-4 w-4"></i> Generate Adaptive Plan
+                <i data-lucide="sparkles" class="h-4 w-4"></i> Generate Multi-Exam Plan
               </button>
             </div>
           </form>
@@ -1979,7 +2284,37 @@ create policy "Users manage own vault" on public.user_vaults
             </div>
           </div>
 
-          <form id="settings-form" class="card p-5 space-y-4">
+          <!-- Free AI Intelligence Engine (₹0 Groq / OpenRouter) -->
+          <form id="ai-cfg-form" class="card p-5 space-y-4 border-emerald-500/25">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bot" class="h-4 w-4 text-emerald-500"></i>
+                <h2 class="text-sm font-semibold">AI Intelligence Engine (₹0 Free Tier)</h2>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getAiConfig().apiKey ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${getAiConfig().apiKey ? 'AI Connected (' + esc(getAiConfig().model) + ')' : 'Local Non-AI Mode'}</span>
+            </div>
+            <p class="text-xs text-zinc-500">Connect a free <strong>Groq</strong> key (recommended — ₹0 forever, no credit card, blazing-fast Llama 3.3 70B at <code>console.groq.com</code>) to unlock deep AI file analysis, smart multi-exam planning, and conversational AI tutoring.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="text-[11px] text-zinc-500 block mb-1">Free AI Provider</label>
+                <select name="provider" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs">
+                  <option value="groq" ${getAiConfig().provider === 'groq' ? 'selected' : ''}>Groq Free Tier (Llama 3.3 70B)</option>
+                  <option value="openrouter" ${getAiConfig().provider === 'openrouter' ? 'selected' : ''}>OpenRouter Free Models</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] text-zinc-500 block mb-1">Model</label>
+                <input name="model" value="${esc(getAiConfig().model)}" placeholder="llama-3.3-70b-versatile" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] text-zinc-500 block mb-1">Free API Key (saved only on your device)</label>
+                <input name="apiKey" type="password" value="${esc(getAiConfig().apiKey)}" placeholder="gsk_..." class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="flex justify-end"><button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Save Free AI Engine</button></div>
+          </form>
+
+                    <form id="settings-form" class="card p-5 space-y-4">
             <h2 class="text-sm font-semibold">Profile & Study Goal</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label class="text-xs text-zinc-500 block mb-1">Your Name</label><input name="studentName" value="${esc(state.settings.studentName)}" class="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm" /></div>
@@ -2238,33 +2573,61 @@ create policy "Users manage own vault" on public.user_vaults
         if (subj) { subj.topics = subj.topics.filter(t => t.id !== tid); saveState(); render(); }
       }));
 
-      // Documents
+      // Multi-Exam Manager bindings
+      const addExamForm = document.getElementById('add-exam-form');
+      if (addExamForm) {
+        addExamForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(addExamForm);
+          const name = String(fd.get('name') || '').trim();
+          const date = String(fd.get('date') || '').trim();
+          const priority = String(fd.get('priority') || 'Normal');
+          const subjectIds = fd.getAll('subjectIds').map(String);
+          if (!name || !date) return;
+          if (!state.exams) state.exams = [];
+          state.exams.push({ id: uid(), name, date, priority, subjectIds });
+          saveState();
+          toast(`Added exam "${name}" covering ${subjectIds.length} subject(s).`, 'emerald');
+          render();
+        });
+      }
+      main.querySelectorAll('[data-del-exam]').forEach(btn => btn.addEventListener('click', () => {
+        state.exams = (state.exams || []).filter(e => e.id !== btn.dataset.delExam);
+        saveState(); toast('Exam removed.', 'amber'); render();
+      }));
+
+      // Documents (Universal PDF, PPTX, DOCX, TXT, MD, CSV, Image OCR)
       const docFileInput = document.getElementById('doc-file-input');
       if (docFileInput) {
-        docFileInput.addEventListener('change', () => {
+        docFileInput.addEventListener('change', async () => {
           const f = docFileInput.files?.[0];
           if (!f) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const ta = document.getElementById('doc-paste-input');
-            if (ta) ta.value = String(reader.result || '');
-            toast(`Loaded text from "${f.name}". Click "Analyze & Save Document".`, 'indigo');
-          };
-          reader.readAsText(f);
+          const statusEl = document.getElementById('doc-parse-status');
+          const setSt = (msg) => { docParseStatus = msg; if (statusEl) statusEl.textContent = msg; };
+          const res = await parseAnyUploadedFile(f, setSt);
+          if (!res.ok) {
+            setSt(res.error);
+            toast(res.error, 'rose');
+            return;
+          }
+          const ta = document.getElementById('doc-paste-input');
+          if (ta) ta.value = res.text;
+          setSt(`Extracted ${res.text.split(/\s+/).length} words from "${f.name}". Click "Analyze & Save Document".`);
+          toast(`Extracted text from "${f.name}"!`, 'emerald');
         });
       }
 
       const uploadDocForm = document.getElementById('upload-doc-form');
       if (uploadDocForm) {
-        uploadDocForm.addEventListener('submit', e => {
+        uploadDocForm.addEventListener('submit', async e => {
           e.preventDefault();
           const fd = new FormData(uploadDocForm);
           const rawText = String(fd.get('rawText') || '').trim();
-          if (!rawText) { toast('Select a file or paste study text first.', 'amber'); return; }
+          if (!rawText) { toast('Select a PDF/PPTX/DOCX/image/text file or paste text first.', 'amber'); return; }
           const f = document.getElementById('doc-file-input')?.files?.[0];
           const name = String(fd.get('title') || '').trim() || f?.name || `Study_Notes_${state.documents.length + 1}.txt`;
           const an = analyzeText(rawText);
-          state.documents.unshift({
+          const newDoc = {
             id: uid(),
             subjectId: String(fd.get('subjectId') || ''),
             name,
@@ -2274,12 +2637,34 @@ create policy "Users manage own vault" on public.user_vaults
             rawText,
             ...an,
             createdAt: todayISO(0)
-          });
+          };
+          if (getAiConfig().apiKey) {
+            toast('AI is deeply analyzing your document...', 'indigo');
+            await enrichDocumentWithAI(newDoc);
+          }
+          state.documents.unshift(newDoc);
+          docParseStatus = '';
           saveState();
-          toast(`Analyzed "${name}" (${an.definitions.length} definitions, ${an.formulas.length} formulas).`, 'emerald');
+          toast(`${newDoc.analyzedByAi ? 'AI-analyzed' : 'Analyzed'} "${name}" (${(newDoc.chapters || []).length} chapters, ${(newDoc.definitions || []).length} definitions, ${(newDoc.formulas || []).length} formulas).`, 'emerald');
           render();
         });
       }
+
+      main.querySelectorAll('[data-import-topics]').forEach(btn => btn.addEventListener('click', () => {
+        const doc = state.documents.find(d => d.id === btn.dataset.importTopics);
+        const subj = state.subjects.find(s => s.id === doc?.subjectId);
+        if (!doc || !subj) return;
+        let added = 0;
+        (doc.chapters || []).forEach(ch => {
+          if (!subj.topics.some(t => t.title.toLowerCase() === ch.toLowerCase())) {
+            subj.topics.push({ id: uid(), chapter: doc.name, title: ch, status: 'not_started', estimatedHours: 1.5, easeFactor: 2.5, intervalDays: 0, repetitions: 0, nextReviewDate: null, incorrectCount: 0 });
+            added++;
+          }
+        });
+        saveState();
+        toast(added ? `Imported ${added} chapter/topic(s) into ${subj.name}!` : 'All detected chapters are already in this subject.', added ? 'emerald' : 'amber');
+        render();
+      }));
 
       const docSearchForm = document.getElementById('doc-search-form');
       if (docSearchForm) {
@@ -2330,31 +2715,101 @@ create policy "Users manage own vault" on public.user_vaults
       const clearChat = document.getElementById('clear-chat-btn');
       if (clearChat) clearChat.addEventListener('click', () => { state.chatMessages = []; saveState(); render(); });
 
+      const aiPlanBtn = document.getElementById('ai-optimize-plan-btn');
+      if (aiPlanBtn) {
+        aiPlanBtn.addEventListener('click', async () => {
+          if (!getAiConfig().apiKey) {
+            toast('Add your free Groq API key in Settings → AI Intelligence Engine first!', 'amber');
+            navigate('settings');
+            return;
+          }
+          toast('AI is analyzing your multiple exams and study materials...', 'indigo');
+          const examSummary = getAllUpcomingExams().map(e => `${e.name} on ${e.date} (${e.priority})`).join('; ') || 'No exams dated yet';
+          const subjSummary = state.subjects.map(s => `${s.name} (prep ${getSubjectPrep(s)}%, diff ${s.difficulty}/5, topics: ${(s.topics || []).map(t => t.title).slice(0, 6).join(', ')})`).join('\n');
+          const res = await callFreeAI(
+            'You are ExamPilot AI Study Strategist. Given the student\'s multiple simultaneous exams and subjects, provide a crisp, actionable 5-bullet multi-exam strategy: what to prioritize this week, how to avoid overlap across shared subjects, and high-yield revision timing.',
+            `UPCOMING EXAMS: ${examSummary}\nDAILY HOURS: ${state.planConfig.dailyHours}h\n\nSUBJECTS:\n${subjSummary}`
+          );
+          if (res.ok) {
+            state.chatMessages.push({ id: uid(), role: 'assistant', subjectId: '', content: '### AI Multi-Exam Study Strategy\n' + res.content, sources: ['Multi-Exam Planner'] });
+            saveState();
+            toast('AI strategy ready! Opening Study Tutor.', 'emerald');
+            navigate('assistant');
+          } else {
+            toast('AI error: ' + res.reason, 'rose');
+          }
+        });
+      }
+
+      const aiCfgForm = document.getElementById('ai-cfg-form');
+      if (aiCfgForm) {
+        aiCfgForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(aiCfgForm);
+          const provider = String(fd.get('provider') || 'groq');
+          const model = String(fd.get('model') || '').trim() || (provider === 'openrouter' ? 'meta-llama/llama-3.3-70b-instruct:free' : 'llama-3.3-70b-versatile');
+          const apiKey = String(fd.get('apiKey') || '').trim();
+          saveAiConfig(provider, apiKey, model);
+          toast(apiKey ? `Free AI Engine connected (${model})!` : 'Switched to Local Non-AI Mode.', 'emerald');
+          render();
+        });
+      }
+
       const tutorForm = document.getElementById('tutor-ask-form');
       if (tutorForm) {
-        tutorForm.addEventListener('submit', e => {
+        tutorForm.addEventListener('submit', async e => {
           e.preventDefault();
           const q = String(new FormData(tutorForm).get('question') || '').trim();
-          if (!q) return;
+          if (!q || aiBusy) return;
           state.chatMessages.push({ id: uid(), role: 'user', subjectId: ui.tutorSubjectId, content: q });
+          saveState();
+          render();
+
           const hits = searchNotes(q, ui.tutorSubjectId);
           const docs = state.documents.filter(d => !ui.tutorSubjectId || d.subjectId === ui.tutorSubjectId);
-          let reply = '';
           const sources = [...new Set(hits.map(h => h.fileName))];
+          let reply = '';
 
-          if (ui.tutorMode === 'formulas') {
-            const forms = docs.flatMap(d => (d.formulas || []).map(f => `• ${f} [${d.name}]`));
-            reply = forms.length ? `### Formulas From Your Uploaded Notes\n${forms.join('\n')}` : 'No formulas found in your uploaded notes yet.';
-          } else if (ui.tutorMode === 'definitions') {
-            const defs = docs.flatMap(d => (d.definitions || []).map(x => `• ${x.term}: ${x.definition} [${d.name}]`));
-            reply = defs.length ? `### Definitions From Your Uploaded Notes\n${defs.slice(0, 10).join('\n')}` : 'No definitions extracted yet.';
-          } else if (hits.length) {
-            reply = `### From Your Uploaded Notes\n${hits.slice(0, 3).map((h, i) => `${i + 1}. [${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n')}\n\n### Study Tip\nFocus on recalling the exact definitions and formulas above without looking at the text, then test yourself in Study Modes.`;
-          } else {
-            reply = `No matching passages found in your uploaded notes for "${q}". Upload or paste your chapter notes in Documents so ExamPilot can ground answers directly in your syllabus.`;
+          if (getAiConfig().apiKey) {
+            aiBusy = true;
+            const ctx = hits.length
+              ? hits.slice(0, 4).map((h, i) => `[Source ${i + 1}: ${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n---\n\n')
+              : 'NO MATCHING UPLOADED NOTES FOUND.';
+            const sys = `You are ExamPilot, a personal AI exam tutor.
+RULES:
+1. Prioritize the student's uploaded study notes below.
+2. Structure your reply with two clear sections:
+   ### From Your Uploaded Notes
+   (Directly grounded facts & citations like [File.pdf])
+   ### Additional AI Explanation & Examples
+   (Clear intuition, step-by-step reasoning, or worked exam example)
+3. Mode requested: ${ui.tutorMode}.`;
+            const aiRes = await callFreeAI(sys, `UPLOADED NOTES:\n${ctx}\n\nSTUDENT QUESTION:\n${q}`);
+            aiBusy = false;
+            if (aiRes.ok) {
+              reply = aiRes.content;
+            } else {
+              toast('AI fallback to local search: ' + aiRes.reason, 'amber');
+            }
           }
+
+          if (!reply) {
+            if (ui.tutorMode === 'formulas') {
+              const forms = docs.flatMap(d => (d.formulas || []).map(f => `• ${f} [${d.name}]`));
+              reply = forms.length ? `### Formulas From Your Uploaded Notes\n${forms.join('\n')}` : 'No formulas found in your uploaded notes yet.';
+            } else if (ui.tutorMode === 'definitions') {
+              const defs = docs.flatMap(d => (d.definitions || []).map(x => `• ${x.term}: ${x.definition} [${d.name}]`));
+              reply = defs.length ? `### Definitions From Your Uploaded Notes\n${defs.slice(0, 10).join('\n')}` : 'No definitions extracted yet.';
+            } else if (hits.length) {
+              reply = `### From Your Uploaded Notes\n${hits.slice(0, 3).map((h, i) => `${i + 1}. [${h.fileName} — ${h.heading}]\n${h.content}`).join('\n\n')}\n\n### Tip\nConnect a free Groq API key in Settings → AI Intelligence Engine to get full AI explanations on top of your uploaded files.`;
+            } else {
+              reply = `No matching passages found in your uploaded notes for "${q}". Upload your PDF/PPTX/DOCX notes in Documents or connect a free Groq AI key in Settings.`;
+            }
+          }
+
           state.chatMessages.push({ id: uid(), role: 'assistant', subjectId: ui.tutorSubjectId, content: reply, sources });
-          saveState(); render();
+          saveState();
+          render();
         });
       }
 
